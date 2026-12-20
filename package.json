@@ -1,0 +1,20 @@
+{
+  "name": "takvimim",
+  "version": "1.0.0",
+  "productName": "Takvimim",
+  "description": "Yerel takvim ve ajanda",
+  "main": "desktop/main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:windows": "node scripts/build-windows.cjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "selfsigned": "5.5.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  }
+}

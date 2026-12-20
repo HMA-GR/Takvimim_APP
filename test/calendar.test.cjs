@@ -1,0 +1,123 @@
+"use strict";
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const https = require("node:https");
+const fs = require("node:fs/promises");
+const { tmpdir } = require("node:os");
+const path = require("node:path");
+const Data = require("../tasarim/calendar-data.js");
+const { openStore } = require("../desktop/store.cjs");
+const { startLan } = require("../desktop/lan.cjs");
+
+function record(title = "Antrenman", location = "Spor salonu") {
+  return {
+    id: "event-id",
+    kind: "event",
+    title,
+    tone: "mint",
+    location,
+    note: "",
+    start: "2026-12-20T10:00:00.000Z",
+    end: "2026-12-20T11:00:00.000Z",
+    reminder: "15",
+    atEnd: true,
+  };
+}
+function change(previous, replica, items) {
+  return Data.applyChanges(previous, { types: [], records: items, routines: [] }, replica);
+}
+
+test("repeated backup imports are idempotent, and a deleted record stays deleted", () => {
+  const first = change(Data.empty(), "phone", [record()]);
+  const tombstone = change(first, "windows", []);
+  assert.deepEqual(Data.merge(tombstone, first, "windows").calendar, tombstone);
+  const backup = Data.parse(JSON.stringify(first));
+  assert.deepEqual(Data.merge(first, backup, "phone").calendar, first);
+});
+
+test("concurrent edit and deletion need a choice, which then converges on both replicas", () => {
+  const initial = change(Data.empty(), "phone", [record()]);
+  const edited = change(initial, "phone", [record("Akşam antrenmanı")]);
+  const removed = change(initial, "windows", []);
+  const { conflicts } = Data.merge(edited, removed, "phone");
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].remote, null);
+  const takeLocal = new Map([[conflicts[0].key, "local"]]);
+  const merged = Data.merge(edited, removed, "phone", takeLocal);
+  assert.equal(Data.values(merged.calendar, "records")[0].title, "Akşam antrenmanı");
+  const reply = Data.merge(removed, merged.calendar, "windows");
+  assert.equal(reply.conflicts.length, 0);
+  assert.deepEqual(reply.calendar, merged.calendar);
+});
+
+test("backup replacement records deletions and validates dates before applying", () => {
+  const local = change(Data.empty(), "phone", [record()]);
+  const replacement = Data.merge(local, Data.empty(), "phone", new Map(), true).calendar;
+  assert.equal(replacement.records[0].value, null);
+  assert.throws(() => Data.parse('{"format":"takvimim","version":9}'), /uyumlu değil/);
+  const invalid = change(Data.empty(), "phone", [record()]);
+  invalid.records[0].value.end = "2026-12-01T00:00:00.000Z";
+  assert.throws(() => Data.validate(invalid), /geçersiz/);
+});
+
+test("TLS pairing rejects another key, and stale revisions cannot overwrite a newer file", async (t) => {
+  const root = await fs.mkdtemp(path.join(tmpdir(), "takvimim-test-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const file = path.join(root, "takvimim.json");
+  const identity = path.join(root, "tls.json");
+  const store = openStore(file);
+  const observed = [];
+  const lan = await startLan({
+    file: identity,
+    store,
+    onChange: (value) => observed.push(value),
+    port: 0,
+    allowLoopback: true,
+  });
+  t.after(() => lan.close());
+  const pairing = JSON.parse(Buffer.from(lan.codes(["127.0.0.1"])[0].code, "base64url"));
+  const { cert } = JSON.parse(await fs.readFile(identity, "utf8"));
+
+  function request(route, token, payload) {
+    return new Promise((resolve, reject) => {
+      const req = https.request(
+        {
+          host: "127.0.0.1",
+          port: pairing.port,
+          path: route,
+          method: payload ? "POST" : "GET",
+          ca: cert,
+          checkServerIdentity: (_host, peer) =>
+            peer.fingerprint256.replaceAll(":", "").toLowerCase() === pairing.fingerprint
+              ? undefined
+              : new Error("Unexpected certificate"),
+          headers: { Authorization: "Bearer " + token },
+        },
+        (response) => {
+          let body = "";
+          response
+            .setEncoding("utf8")
+            .on("data", (chunk) => {
+              body += chunk;
+            })
+            .on("end", () => resolve({ status: response.statusCode, payload: JSON.parse(body) }));
+        },
+      );
+      req.on("error", reject);
+      req.end(payload ? JSON.stringify(payload) : undefined);
+    });
+  }
+
+  assert.equal((await request("/snapshot", "0".repeat(64))).status, 403);
+  const first = (await request("/snapshot", pairing.token)).payload;
+  const updated = change(first.calendar, "phone", [record()]);
+  assert.equal((await request("/apply", pairing.token, { revision: first.revision, calendar: updated })).status, 200);
+  assert.equal(
+    (await request("/apply", pairing.token, { revision: first.revision, calendar: Data.empty() })).status,
+    409,
+  );
+  assert.equal(observed.length, 1);
+  const reopened = await openStore(file).load();
+  assert.deepEqual(reopened.calendar, updated);
+  assert.equal(Object.hasOwn((await request("/snapshot", pairing.token)).payload, "replica"), false);
+});

@@ -1,0 +1,222 @@
+(function (root, factory) {
+  if (typeof module === "object") module.exports = factory();
+  else root.CalendarData = factory();
+})(globalThis, function () {
+  "use strict";
+
+  const COLLECTIONS = ["types", "records", "routines"];
+  const TONES = new Set(["mint", "purple", "blue", "peach", "sun"]);
+  const REMINDERS = new Set(["", "0", "15", "30", "60"]);
+  const ID = /^[a-zA-Z0-9_-]{1,80}$/;
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  const MAX_BYTES = 8 * 1024 * 1024;
+
+  function requireValue(condition) {
+    if (!condition) throw new Error("Takvim dosyası geçersiz veya bu sürümle uyumlu değil.");
+  }
+
+  function object(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function text(value, max, required = false) {
+    requireValue(typeof value === "string" && value.length <= max && (!required || value.trim().length));
+    return value;
+  }
+
+  function date(value) {
+    requireValue(typeof value === "string" && DATE.test(value));
+    const parsed = new Date(value + "T00:00:00Z");
+    requireValue(Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value);
+    return value;
+  }
+
+  function time(value, optional = false) {
+    requireValue(typeof value === "string" && (TIME.test(value) || (optional && value === "")));
+    return value;
+  }
+
+  function instant(value) {
+    const parsed = new Date(value);
+    requireValue((typeof value === "string" || value instanceof Date) && Number.isFinite(parsed.getTime()));
+    return parsed.toISOString();
+  }
+
+  function normalizeItem(collection, value) {
+    requireValue(object(value) && typeof value.id === "string" && ID.test(value.id) && TONES.has(value.tone));
+    const item = { id: value.id, title: text(value.title, 80, true), tone: value.tone };
+    item.location = text(value.location ?? "", 160);
+    if (collection === "types" || collection === "routines") {
+      item.time = time(value.time);
+      requireValue(Number.isSafeInteger(value.minutes) && value.minutes >= 1 && value.minutes <= 43200);
+      item.minutes = value.minutes;
+    }
+    if (collection === "routines") {
+      item.date = date(value.date);
+      const end = new Date(item.date + "T00:00:00Z");
+      end.setUTCDate(end.getUTCDate() + value.days - 1);
+      requireValue(
+        Number.isSafeInteger(value.days) &&
+          value.days >= 1 &&
+          Number.isFinite(end.getTime()) &&
+          end.getUTCFullYear() <= 9999,
+      );
+      item.days = value.days;
+      item.routineReminder = time(value.routineReminder ?? "", true);
+      item.note = text(value.note ?? "", 500);
+      return item;
+    }
+    if (collection === "records") {
+      requireValue(["event", "holiday", "important"].includes(value.kind));
+      item.kind = value.kind;
+      item.note = text(value.note ?? "", 500);
+      if (value.kind !== "event") {
+        item.date = date(value.date);
+        item.repeat = value.repeat === true;
+        item.remindTime = time(value.remindTime ?? "", true);
+        return item;
+      }
+      item.start = instant(value.start);
+      item.end = instant(value.end);
+      const span = Date.parse(item.end) - Date.parse(item.start);
+      requireValue(span > 0 && span <= 43200 * 60000);
+    }
+    requireValue(REMINDERS.has(value.reminder ?? ""));
+    item.reminder = value.reminder ?? "";
+    item.atEnd = value.atEnd === true;
+    return item;
+  }
+
+  function empty() {
+    return { format: "takvimim", version: 1, types: [], records: [], routines: [] };
+  }
+
+  function validate(input) {
+    requireValue(object(input) && input.format === "takvimim" && input.version === 1);
+    const result = empty();
+    for (const collection of COLLECTIONS) {
+      requireValue(Array.isArray(input[collection]));
+      const ids = new Set();
+      for (const entry of input[collection]) {
+        requireValue(
+          object(entry) &&
+            typeof entry.id === "string" &&
+            ID.test(entry.id) &&
+            !ids.has(entry.id) &&
+            object(entry.clock),
+        );
+        const revisions = Object.entries(entry.clock);
+        requireValue(
+          revisions.length > 0 &&
+            revisions.every(([replica, counter]) => ID.test(replica) && Number.isSafeInteger(counter) && counter > 0),
+        );
+        const value = entry.value === null ? null : normalizeItem(collection, entry.value);
+        requireValue(value === null || value.id === entry.id);
+        result[collection].push({ id: entry.id, clock: Object.fromEntries(revisions), value });
+        ids.add(entry.id);
+      }
+    }
+    return result;
+  }
+
+  function values(calendar, collection) {
+    return calendar[collection].flatMap((entry) => (entry.value === null ? [] : [entry.value]));
+  }
+
+  function same(first, second) {
+    return JSON.stringify(first) === JSON.stringify(second);
+  }
+
+  function joinClock(first, second) {
+    const ids = new Set([...Object.keys(first), ...Object.keys(second)]);
+    return Object.fromEntries(
+      [...ids].map((id) => [
+        id,
+        Math.max(Object.hasOwn(first, id) ? first[id] : 0, Object.hasOwn(second, id) ? second[id] : 0),
+      ]),
+    );
+  }
+
+  function bump(clock, replica) {
+    const next = { ...clock, [replica]: (Object.hasOwn(clock, replica) ? clock[replica] : 0) + 1 };
+    requireValue(Number.isSafeInteger(next[replica]));
+    return next;
+  }
+
+  function applyChanges(previous, lists, replica) {
+    const updated = empty();
+    for (const collection of COLLECTIONS) {
+      const old = new Map(previous[collection].map((entry) => [entry.id, entry]));
+      const next = new Map(lists[collection].map((item) => [item.id, normalizeItem(collection, item)]));
+      for (const id of new Set([...old.keys(), ...next.keys()])) {
+        const before = old.get(id);
+        const value = next.get(id) ?? null;
+        updated[collection].push(
+          before && same(value, before.value) ? before : { id, value, clock: bump(before?.clock ?? {}, replica) },
+        );
+      }
+    }
+    return updated;
+  }
+
+  function dominates(first, second) {
+    let greater = false;
+    for (const [id, value] of Object.entries(joinClock(first, second))) {
+      const a = Object.hasOwn(first, id) ? first[id] : 0;
+      const b = Object.hasOwn(second, id) ? second[id] : 0;
+      if (a < value) return false;
+      greater ||= a > b;
+    }
+    return greater;
+  }
+
+  function merge(local, remote, replica, choices = new Map(), replace = false) {
+    const calendar = empty();
+    const conflicts = [];
+    for (const collection of COLLECTIONS) {
+      const left = new Map(local[collection].map((entry) => [entry.id, entry]));
+      const right = new Map(remote[collection].map((entry) => [entry.id, entry]));
+      for (const id of new Set([...left.keys(), ...right.keys()])) {
+        const here = left.get(id);
+        const there = right.get(id);
+        if (replace) {
+          const value = there?.value ?? null;
+          const united = joinClock(here?.clock ?? {}, there?.clock ?? {});
+          calendar[collection].push({
+            id,
+            value,
+            clock: same(here?.value, value) && same(there?.value, value) ? united : bump(united, replica),
+          });
+        } else if (!here || !there) {
+          calendar[collection].push(here ?? there);
+        } else if (same(here.value, there.value)) {
+          calendar[collection].push({ ...here, clock: joinClock(here.clock, there.clock) });
+        } else if (dominates(here.clock, there.clock)) {
+          calendar[collection].push(here);
+        } else if (dominates(there.clock, here.clock)) {
+          calendar[collection].push(there);
+        } else {
+          const key = collection + ":" + id;
+          if (choices.has(key)) {
+            calendar[collection].push({
+              id,
+              clock: bump(joinClock(here.clock, there.clock), replica),
+              value: choices.get(key) === "local" ? here.value : there.value,
+            });
+          } else {
+            conflicts.push({ key, collection, id, local: here.value, remote: there.value });
+          }
+        }
+      }
+    }
+    return { calendar, conflicts };
+  }
+
+  function parse(text) {
+    requireValue(typeof text === "string" && new TextEncoder().encode(text).length <= MAX_BYTES);
+    return validate(JSON.parse(text.replace(/^\uFEFF/, "")));
+  }
+
+  return { COLLECTIONS, MAX_BYTES, empty, validate, parse, values, applyChanges, merge, ID };
+});

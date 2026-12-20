@@ -1,0 +1,72 @@
+# Takvimim
+
+Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim ve ajandadır. Aylık takvimden bir gün seçerek saatli gün görünümüne geçebilir, üst menüden Ay, Hafta veya Gün görünümünü açabilirsin. Geçmiş tarihler ve biten etkinlikler daha soluk görünür.
+
+## Kurulum
+
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.0.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.0.0)
+
+| Cihaz | Dosya | Açılış |
+| --- | --- | --- |
+| Android 8 ve sonrası | `Takvimim-1.0.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimleri için Takvimim içindeki **Bildirimler** ekranını kullan. |
+| Windows x64 | `Takvimim-1.0.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+
+## Kullanım
+
+- **Ekle → Etkinlik** altında tek seferlik bir etkinlik oluşturabilir veya kayıtlı bir etkinlik tipini doğrudan seçebilirsin. Etkinliklerde yer, süre, not ve bildirim tercihleri düzenlenebilir.
+- **Rutin Oluştur** başlangıç günü dahil olmak üzere belirlediğin gün sayısı kadar her gün bir etkinlik gösterir. **Rutinlerini gör** menüsü mevcut rutinleri ve kalan gün sayısını listeler.
+- **Resmi tatil** ve **Önemli Gün** elle eklenir. Her kayıt için yıllık tekrar ayrı seçilir.
+- **JSON yedeği** ile takvimi bir dosyaya aktarabilirsin. İçe aktarırken birleştirme ya da takvimi tümüyle değiştirme seçeneği vardır. Yedek, yer ve not gibi alanları da içerir.
+- Android’de etkinlik ve rutin bildirimleri ayrı bildirim kanallarıdır. **Tam zamanında bildirim** izni kapalıysa Android bildirimi geciktirebilir. Windows yalnızca takvim verisini gösterir.
+
+### Android ve Windows arasında eşitleme
+
+1. İki cihazı aynı yerel ağa bağla ve Takvimim’i ikisinde de açık tut.
+2. Windows’ta **Cihaz eşitleme → Windows eşitlemesini başlat** seçeneğini aç. Windows izin isterse uygulamaya özel ağ erişimi ver. Gösterilen eşleştirme kodunu kopyala.
+3. Android’de **Cihaz eşitleme** bölümüne kodu yapıştır ve **Eşleştir** seçeneğine dokun. Ardından **Şimdi eşitle** seçeneğini kullan.
+4. Aynı kayıt iki cihazda da eşitleme öncesinde farklı düzenlendiyse, tutulacak sürümü seç. Silinen kayıtlar da eşitlenir.
+
+Windows’ta eşitleme oturumunu durdurabilir veya uygulamayı kapatabilirsin. Sonraki kullanımda Windows eşitlemesini yeniden başlat. Windows’un yerel IP adresi değişirse telefondaki eşleşmeyi kaldırıp yeni kodla eşleştir. Bağlantı eşleştirilen Windows sertifikası üzerinden TLS kullanır. Eşleştirme kodunu yalnızca eşleştireceğin telefonla paylaş.
+
+## Kaynak kod
+
+| Dizin | İçerik |
+| --- | --- |
+| [tasarim](tasarim/) | Paylaşılan takvim arayüzü, JSON veri biçimi, yedek birleştirme ve eşitleme kuralları |
+| [android](android/) | Android WebView uygulaması, cihaz içi dosyalar, Android bildirimleri ve yerel ağ istemcisi |
+| [desktop](desktop/) | Windows Electron uygulaması, cihaz içi dosyalar ve yerel ağ eşitleme sunucusu |
+| [scripts](scripts/) | APK ve Windows paketleme komutları |
+| [test](test/) | Yedek birleştirme, çakışma, yerel dosya ve TLS eşitleme sınamaları |
+
+Proje kararları için [ilk sürüm planına](PLAN.md), tasarım araştırması için [karşılaştırma raporuna](TAKVIM_ARASTIRMASI.md) bakabilirsin.
+
+### Geliştirme
+
+Node.js 22 veya sonrası gerekir.
+
+```sh
+npm ci
+npm test
+npm start
+```
+
+Arayüzü tarayıcıda örnek verilerle incelemek için `python3 -m http.server 3000 --directory tasarim` komutunu çalıştır. Kurulu uygulamada takvim boş başlar ve veriler cihazdaki uygulama dosyasına yazılır.
+
+Windows x64 paketini Linux veya macOS üzerinde üretmek için `zip` yüklüyken aşağıdaki komutu çalıştır.
+
+```sh
+npm run build:windows
+```
+
+Platform indirmesi için kurumsal bir ağ geçidi kullanılıyorsa, resmî Electron sürümünden alınan `electron-v45.8.2-win32-x64.zip` ve `SHASUMS256.txt` aynı dizine yerleştirilip `TAKVIM_ELECTRON_ZIP_DIR` bu dizine ayarlanabilir. Paketleme adımı arşivin sağlama toplamını doğrular.
+
+Android için JDK 21, Android SDK Platform 36, Build Tools 36.0.0 ve `zip` gerekir. SDK konumu ve imza girdileriyle aşağıdaki komutu çalıştır.
+
+```sh
+export ANDROID_SDK_ROOT=/path/to/android-sdk
+export TAKVIM_ANDROID_KEYSTORE=/secure/path/release.jks
+export TAKVIM_ANDROID_KS_PASSWORD_FILE=/secure/path/password-file
+./scripts/build-android.sh
+```
+
+Android, kurulu APK’yı güncellerken aynı yayın imzasını ve artan `versionCode` değerini ister. Yayın imzasını ve parolasını Git dışında, erişimi kısıtlı bir depoda sakla. Windows ve Android çıktıları `dist/` dizinine yazılır.

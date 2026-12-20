@@ -1,0 +1,1199 @@
+"use strict";
+const periodTitle = document.querySelector("#period-title");
+const monthView = document.querySelector("#month-view");
+const calendar = document.querySelector("#calendar");
+const schedule = document.querySelector("#schedule");
+const dialog = document.querySelector("#dialog");
+const dialogBody = document.querySelector("#dialog-body");
+const toast = document.querySelector("#toast");
+const Data = window.CalendarData;
+const Platform = window.TakvimPlatform;
+const isPreview = Platform.kind === "preview";
+const storageStatus = document.querySelector("#storage-status");
+let stored;
+let working;
+let pending = Promise.resolve();
+let sequence = 0;
+
+const labels = { event: "Etkinlik", holiday: "Resmi tatil", important: "Önemli Gün" };
+const tones = { mint: "Yeşil", purple: "Mor", blue: "Mavi", peach: "Şeftali", sun: "Sarı" };
+const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
+const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long" });
+const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
+const weekdayFormat = new Intl.DateTimeFormat("tr-TR", { weekday: "short" });
+const viewLabels = { month: "ay", week: "hafta", day: "gün" };
+const hiddenKinds = new Set();
+
+function midnight(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+function addDays(date, count) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
+}
+function startOfWeek(date) {
+  return addDays(date, -((date.getDay() + 6) % 7));
+}
+function daysBetween(first, second) {
+  const dayNumber = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return (dayNumber(second) - dayNumber(first)) / 86400000;
+}
+function formatDate(date) {
+  const format = (value) => String(value).padStart(2, "0");
+  return [date.getFullYear(), format(date.getMonth() + 1), format(date.getDate())].join("-");
+}
+function parseDate(date) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+function at(date, time) {
+  const [hour, minute] = time.split(":").map(Number);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute);
+}
+function sameDay(first, second) {
+  return formatDate(first) === formatDate(second);
+}
+function escapeText(value) {
+  return String(value ?? "").replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char],
+  );
+}
+function duration(minutes) {
+  const hours = Math.floor(minutes / 60);
+  return [hours ? hours + " sa" : "", minutes % 60 ? (minutes % 60) + " dk" : ""].filter(Boolean).join(" ");
+}
+
+let counter = 0;
+const id = () => (isPreview ? String(++counter) : crypto.randomUUID());
+const types = isPreview
+  ? [
+      { id: id(), title: "Ekip toplantısı", time: "10:00", minutes: 45, tone: "blue", reminder: "15", atEnd: false },
+      { id: id(), title: "Antrenman", time: "18:30", minutes: 60, tone: "mint", reminder: "30", atEnd: false },
+      { id: id(), title: "Nöbet", time: "09:30", minutes: 1440, tone: "purple", reminder: "60", atEnd: true },
+      { id: id(), title: "Ders", time: "16:00", minutes: 90, tone: "peach", reminder: "15", atEnd: false },
+    ]
+  : [];
+let selected = midnight(new Date());
+let view = "month";
+let toastTimer;
+
+function timed(date, type, overrides = {}) {
+  const values = { ...type, ...overrides };
+  const start = values.start ?? at(date, values.time);
+  return {
+    id: overrides.id ?? id(),
+    kind: "event",
+    title: values.title,
+    tone: values.tone,
+    start,
+    end: new Date(start.getTime() + 60000 * values.minutes),
+    reminder: values.reminder,
+    atEnd: values.atEnd,
+    note: values.note ?? "",
+    location: values.location ?? "",
+  };
+}
+function allDay(date, title, kind, repeat = false) {
+  return {
+    id: id(),
+    kind,
+    title,
+    date: formatDate(date),
+    repeat,
+    tone: kind === "holiday" ? "peach" : "sun",
+    note: "",
+  };
+}
+function makeDemo(today) {
+  const morning = at(today, "08:30");
+  const plan = [
+    [-14, 1],
+    [-11, 0],
+    [-9, 2],
+    [-7, 3],
+    [-4, 1],
+    [-2, 0],
+    [1, 3],
+    [2, 2],
+    [4, 1],
+    [6, 0],
+    [8, 3],
+    [10, 1],
+    [12, 0],
+    [14, 2],
+  ];
+  const completed = new Date(Math.max(today.getTime(), Math.min(morning.getTime(), Date.now() - 50 * 60000)));
+  const upcoming = new Date(Math.max(at(today, "18:30").getTime(), Date.now() + 75 * 60000));
+  return [
+    ...plan.map(([offset, type]) => timed(addDays(today, offset), types[type])),
+    timed(today, types[0], { start: completed, minutes: 30 }),
+    timed(today, types[1], { start: upcoming }),
+    allDay(today, "Atölye yıl dönümü", "important", true),
+    allDay(addDays(today, 5), "Aile buluşması", "important", true),
+  ];
+}
+const records = isPreview ? makeDemo(selected) : [];
+const routines = isPreview
+  ? [
+      {
+        id: id(),
+        title: "Sabah yürüyüşü",
+        date: formatDate(addDays(selected, -1)),
+        days: 5,
+        time: "07:30",
+        minutes: 30,
+        location: "Park",
+        tone: "mint",
+        routineReminder: "07:15",
+        note: "",
+      },
+    ]
+  : [];
+const storageKey = "takvimim-tasarim-v2";
+
+function putLists(calendar) {
+  types.splice(0, types.length, ...Data.values(calendar, "types"));
+  records.splice(
+    0,
+    records.length,
+    ...Data.values(calendar, "records").map((record) =>
+      record.kind === "event" ? { ...record, start: new Date(record.start), end: new Date(record.end) } : record,
+    ),
+  );
+  routines.splice(0, routines.length, ...Data.values(calendar, "routines"));
+  render();
+}
+
+function mergeWithChoice(local, remote) {
+  const result = Data.merge(local, remote, stored.replica);
+  if (!result.conflicts.length) return Promise.resolve(result.calendar);
+  return new Promise((resolve, reject) => {
+    const summary = (item) =>
+      item === null
+        ? "Silinmiş kayıt"
+        : [
+            item.title,
+            item.start
+              ? timeRange({ ...item, start: new Date(item.start), end: new Date(item.end) })
+              : item.date || item.time || "",
+            item.location,
+            item.days ? item.days + " gün" : "",
+            item.note,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+    showDialog(
+      "Kayıt sürümlerini seç",
+      "Aynı kayıt iki yerde farklı düzenlenmiş.",
+      `<form id="resolve-conflicts" class="fields">
+      ${result.conflicts
+        .map(
+          (
+            conflict,
+            index,
+          ) => `<fieldset><legend>${escapeText(conflict.local?.title ?? conflict.remote?.title)}</legend>
+        <label class="check"><input type="radio" name="choice-${index}" value="local" required> Bu cihaz · ${escapeText(summary(conflict.local))}</label>
+        <label class="check"><input type="radio" name="choice-${index}" value="remote" required> Diğer kopya · ${escapeText(summary(conflict.remote))}</label></fieldset>`,
+        )
+        .join("")}
+      <div class="actions"><button type="submit" class="primary">Seçimleri uygula</button></div></form>`,
+    );
+    const cancel = () => reject(new Error("İşlem iptal edildi."));
+    dialog.addEventListener("close", cancel, { once: true });
+    document.querySelector("#resolve-conflicts").addEventListener(
+      "submit",
+      (event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const choices = new Map(result.conflicts.map(({ key }, index) => [key, data.get("choice-" + index)]));
+        dialog.removeEventListener("close", cancel);
+        dialog.close();
+        resolve(Data.merge(local, remote, stored.replica, choices).calendar);
+      },
+      { once: true },
+    );
+  });
+}
+
+async function commitNative(candidate) {
+  let next = await mergeWithChoice(candidate, stored.calendar);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const result = await Platform.call("save", { revision: stored.revision, calendar: next });
+    stored = result;
+    if (!result.conflict) return;
+    next = await mergeWithChoice(next, stored.calendar);
+  }
+  throw new Error("Takvim eşitleme sırasında değişti. Tekrar dene.");
+}
+
+function persist() {
+  if (isPreview) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ types, records, routines, counter }));
+    } catch {
+      announce("Önizleme verisi tarayıcıya yazılamadı.");
+    }
+    return;
+  }
+  const ticket = ++sequence;
+  const draft = Data.applyChanges(working, { types, records, routines }, stored.replica);
+  working = draft;
+  storageStatus.textContent = "Kaydediliyor";
+  pending = pending
+    .then(async () => {
+      await commitNative(draft);
+      if (ticket === sequence) {
+        working = stored.calendar;
+        putLists(working);
+        storageStatus.textContent = "Cihaza kaydedildi";
+      }
+    })
+    .catch((error) => {
+      storageStatus.textContent = "Kaydedilemedi";
+      announce(error.message);
+    });
+}
+
+async function start() {
+  if (isPreview) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (saved) {
+        types.splice(0, types.length, ...saved.types);
+        records.splice(
+          0,
+          records.length,
+          ...saved.records.map((record) =>
+            record.kind === "event" ? { ...record, start: new Date(record.start), end: new Date(record.end) } : record,
+          ),
+        );
+        routines.splice(0, routines.length, ...saved.routines);
+        counter = saved.counter;
+      }
+    } catch {
+      // The preview can still use its example data.
+    }
+    render();
+    return;
+  }
+  document.title = "Takvimim";
+  storageStatus.textContent = "Yerel takvim";
+  for (const button of document.querySelectorAll('[data-action="notifications"]')) {
+    button.hidden = Platform.kind !== "android";
+  }
+  stored = await Platform.call("load");
+  working = stored.calendar;
+  putLists(working);
+  Platform.onCalendar((state) => {
+    const ticket = sequence;
+    pending
+      .then(() => {
+        if (ticket !== sequence || storageStatus.textContent === "Kaydedilemedi") return;
+        return Platform.call("load").then((latest) => {
+          if (ticket === sequence && latest.revision !== stored.revision) {
+            stored = latest;
+            working = stored.calendar;
+            putLists(working);
+            storageStatus.textContent = "Eşitlendi";
+            lastSync = syncTime();
+            if (dialog.open && document.querySelector("#dialog-title").textContent === "Cihaz eşitleme") {
+              showSync().catch(notifyFailure);
+            }
+            announce("Android ile eşitlendi.");
+          }
+        });
+      })
+      .catch((error) => announce(error.message));
+  });
+}
+function routineEntriesOn(date) {
+  const endOfDay = addDays(date, 1);
+  return routines.flatMap((routine) => {
+    const startDate = parseDate(routine.date);
+    const index = daysBetween(startDate, date);
+    const first = Math.max(index - Math.ceil(routine.minutes / 1440), 0);
+    const last = Math.min(index, routine.days - 1);
+    const entries = [];
+    for (let offset = first; offset <= last; offset++) {
+      const occurrenceDate = addDays(startDate, offset);
+      const entry = timed(occurrenceDate, routine, { id: `routine-${routine.id}-${offset}` });
+      if (entry.start < endOfDay && entry.end > date) entries.push({ ...entry, routineId: routine.id });
+    }
+    return entries;
+  });
+}
+
+function entriesOn(date) {
+  const dateKey = formatDate(date);
+  const endOfDay = addDays(date, 1);
+  const matching = records.filter((record) => {
+    if (hiddenKinds.has(record.kind)) return false;
+    if (record.kind === "event") return record.start < endOfDay && record.end > date;
+    return record.repeat ? record.date.slice(5) === dateKey.slice(5) : record.date === dateKey;
+  });
+  if (!hiddenKinds.has("event")) matching.push(...routineEntriesOn(date));
+  return matching.sort((first, second) => {
+    if (first.kind !== "event") return second.kind === "event" ? -1 : first.title.localeCompare(second.title, "tr");
+    if (second.kind !== "event") return 1;
+    return first.start - second.start;
+  });
+}
+function isPast(record, date, now) {
+  if (record.kind === "event") return record.end <= now;
+  return date < midnight(now);
+}
+function recordIcon(record) {
+  if (record.routineId) return "↻";
+  if (record.kind === "holiday") return "⚑";
+  if (record.kind === "important") return "★";
+  return "◷";
+}
+function timeRange(record) {
+  if (sameDay(record.start, record.end)) return timeFormat.format(record.start) + "–" + timeFormat.format(record.end);
+  return (
+    shortDate.format(record.start) +
+    " " +
+    timeFormat.format(record.start) +
+    " → " +
+    shortDate.format(record.end) +
+    " " +
+    timeFormat.format(record.end)
+  );
+}
+function recordTarget(record) {
+  return record.routineId ? `data-routine="${record.routineId}"` : `data-record="${record.id}"`;
+}
+function recordPrefix(record, date) {
+  if (record.routineId || record.kind !== "event") return recordIcon(record) + " ";
+  return record.start < date ? "↪︎ " : "";
+}
+function renderMonth(now) {
+  const month = new Date(selected.getFullYear(), selected.getMonth(), 1);
+  const firstDay = startOfWeek(month);
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const rows = Math.ceil((((month.getDay() + 6) % 7) + daysInMonth) / 7);
+  calendar.style.setProperty("--weeks", String(rows));
+  periodTitle.textContent = monthFormat.format(month);
+  calendar.innerHTML = Array.from({ length: rows * 7 }, (_, index) => {
+    const date = addDays(firstDay, index);
+    const dateKey = formatDate(date);
+    const today = sameDay(now, date);
+    const past = date < midnight(now);
+    const isSelected = sameDay(date, selected);
+    const items = entriesOn(date);
+    const classes = [
+      "cell",
+      index % 7 >= 5 && "weekend",
+      date.getMonth() !== month.getMonth() && "outside",
+      today && "today",
+      past && "past",
+      isSelected && "selected",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return `<div class="${classes}">
+<button type="button" class="day-select" data-date="${dateKey}" aria-label="${dayFormat.format(date)}, ${items.length} kayıt" aria-pressed="${isSelected}" ${today ? 'aria-current="date"' : ""}><span class="date-number">${date.getDate()}</span></button>
+<div class="cell-items">${items
+      .slice(0, 2)
+      .map(
+        (record) =>
+          `<button type="button" class="entry ${isPast(record, date, now) ? "done" : ""}" data-tone="${record.tone}" ${recordTarget(record)} data-context="${dateKey}" aria-label="${escapeText(record.title)}, ${dayFormat.format(date)}" title="${escapeText(record.title)}">${recordPrefix(record, date)}${escapeText(record.title)}</button>`,
+      )
+      .join("")}
+${items.length > 2 ? `<button type="button" class="entry more" data-date="${dateKey}" aria-label="${items.length - 2} kayıt daha">+${items.length - 2} daha</button>` : ""}</div>
+</div>`;
+  }).join("");
+}
+function scheduleRecord(record, date, now) {
+  const summary =
+    record.kind === "event" ? timeRange(record) : labels[record.kind] + (record.repeat ? " · Her yıl" : "");
+  return `<button type="button" class="record ${isPast(record, date, now) ? "done" : ""}"
+    data-tone="${record.tone}" ${recordTarget(record)} data-context="${formatDate(date)}">
+    <span class="record-mark" aria-hidden="true">${recordIcon(record)}</span>
+    <span><strong>${escapeText(record.title)}</strong><small>${summary}</small>
+    ${record.location ? `<small>${escapeText(record.location)}</small>` : ""}</span>
+    <span class="arrow" aria-hidden="true">›</span></button>`;
+}
+function chooseView(next, focus = false) {
+  view = next;
+  render();
+  if (focus) periodTitle.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+function renderSchedule(now) {
+  const isWeek = view === "week";
+  const first = isWeek ? startOfWeek(selected) : selected;
+  const dates = Array.from({ length: isWeek ? 7 : 1 }, (_, index) => addDays(first, index));
+  const columns = dates.map((date) => {
+    const entries = entriesOn(date);
+    const timed = new Map();
+    const continuations = [];
+    for (const record of entries.filter((item) => item.kind === "event")) {
+      if (record.start < date) {
+        continuations.push(record);
+        continue;
+      }
+      const hour = record.start.getHours();
+      if (!timed.has(hour)) timed.set(hour, []);
+      timed.get(hour).push(record);
+    }
+    return { date, timed, continuations, specials: entries.filter((item) => item.kind !== "event") };
+  });
+  const today = midnight(now);
+  const hour = now.getHours();
+  const occupiedHours = columns.flatMap((column) => [...column.timed.keys()]);
+  if (dates.some((date) => sameDay(date, today))) occupiedHours.push(hour);
+  const firstHour = Math.min(8, ...occupiedHours);
+  const lastHour = Math.max(20, ...occupiedHours);
+  schedule.dataset.view = view;
+  schedule.style.setProperty("--days", String(dates.length));
+  periodTitle.textContent = isWeek
+    ? shortDate.format(first) + " – " + shortDate.format(dates.at(-1)) + " " + dates.at(-1).getFullYear()
+    : dayFormat.format(selected);
+  const datesHeader = isWeek
+    ? `<div class="schedule-row schedule-header">
+    <span class="schedule-label">Saat</span>
+    ${dates
+      .map(
+        (date) => `<button type="button" class="schedule-date ${date < today ? "past" : ""}"
+      data-date="${formatDate(date)}" aria-label="${dayFormat.format(date)}"
+      ${sameDay(date, today) ? 'aria-current="date"' : ""}>${weekdayFormat.format(date)} ${date.getDate()}</button>`,
+      )
+      .join("")}
+    </div>`
+    : "";
+  const extraRows = [
+    ["specials", "Tüm gün"],
+    ["continuations", "Devam eden"],
+  ]
+    .map(([key, label]) => {
+      if (!columns.some((column) => column[key].length)) return "";
+      return `<div class="schedule-row">
+      <span class="schedule-label">${label}</span>
+      ${columns
+        .map(
+          (column) => `<div class="schedule-slot ${column.date < today ? "past" : ""}">
+        ${column[key].map((record) => scheduleRecord(record, column.date, now)).join("")}</div>`,
+        )
+        .join("")}</div>`;
+    })
+    .join("");
+  const hourRows = Array.from({ length: lastHour - firstHour + 1 }, (_, index) => {
+    const rowHour = firstHour + index;
+    const label = String(rowHour).padStart(2, "0") + ":00";
+    return `<div class="schedule-row"><span class="schedule-label ${!isWeek && (selected < today || (sameDay(selected, today) && rowHour < hour)) ? "past" : ""}">${label}</span>
+      ${columns
+        .map(({ date, timed }) => {
+          const isToday = sameDay(date, today);
+          const past = date < today || (isToday && rowHour < hour);
+          const records = timed.get(rowHour) ?? [];
+          let content = records.map((record) => scheduleRecord(record, date, now)).join("");
+          if (isToday && rowHour === hour) {
+            const marker = `<div class="schedule-marker">Şimdi ${timeFormat.format(now)}</div>`;
+            content =
+              records
+                .filter((record) => record.start < now)
+                .map((record) => scheduleRecord(record, date, now))
+                .join("") +
+              marker +
+              records
+                .filter((record) => record.start >= now)
+                .map((record) => scheduleRecord(record, date, now))
+                .join("");
+          }
+          return `<div class="schedule-slot ${past ? "past" : ""}">${content}</div>`;
+        })
+        .join("")}</div>`;
+  }).join("");
+  schedule.innerHTML = datesHeader + extraRows + hourRows;
+}
+function render() {
+  const now = new Date();
+  monthView.hidden = view !== "month";
+  schedule.hidden = view === "month";
+  for (const button of document.querySelectorAll("[data-view-mode]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.viewMode === view));
+  }
+  document.querySelector('[data-action="prev"]').setAttribute("aria-label", "Önceki " + viewLabels[view]);
+  document.querySelector('[data-action="next"]').setAttribute("aria-label", "Sonraki " + viewLabels[view]);
+  if (view === "month") renderMonth(now);
+  else renderSchedule(now);
+}
+function selectDay(date) {
+  selected = date;
+  render();
+}
+function navigate(offset) {
+  if (view !== "month") {
+    selectDay(addDays(selected, offset * (view === "week" ? 7 : 1)));
+    return;
+  }
+  const month = new Date(selected.getFullYear(), selected.getMonth() + offset, 1);
+  const today = midnight(new Date());
+  selectDay(month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() ? today : month);
+}
+function announce(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 3400);
+}
+function showDialog(title, subtitle, contents) {
+  document.querySelector("#dialog-title").textContent = title;
+  document.querySelector("#dialog-subtitle").textContent = subtitle;
+  dialogBody.innerHTML = contents;
+  if (!dialog.open) dialog.showModal();
+}
+function sheetRow(title, subtitle, action, tone, icon) {
+  return `<button type="button" class="sheet-row" ${action} data-tone="${tone}">
+    <span class="record-mark" aria-hidden="true">${icon}</span>
+    <span><strong>${escapeText(title)}</strong>${subtitle ? `<small>${escapeText(subtitle)}</small>` : ""}</span>
+    <span aria-hidden="true">›</span></button>`;
+}
+function openAddMenu() {
+  showDialog(
+    "Takvime ekle",
+    dayFormat.format(selected),
+    `<div class="sheet-list">
+    ${sheetRow("Etkinlik", "Yeni etkinlik veya kayıtlı tip", 'data-action="events"', "mint", "◷")}
+    ${sheetRow("Resmi tatil", "", 'data-action="holiday"', "peach", "⚑")}
+    ${sheetRow("Önemli Gün", "", 'data-action="important"', "sun", "★")}</div>`,
+  );
+}
+function openEventMenu() {
+  showDialog(
+    "Etkinlik Ekle",
+    dayFormat.format(selected),
+    `<div class="sheet-list">
+    ${sheetRow("Yeni etkinlik", "Saat, süre ve yer", 'data-action="event"', "mint", "＋")}
+    ${sheetRow("Rutin Oluştur", "Ardışık günlerde tekrarlayan etkinlik", 'data-action="new-routine"', "blue", "↻")}</div>
+    <h3 class="section-title">Kayıtlı etkinlik tipleri</h3><div class="sheet-list">
+    ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-preset="${type.id}"`, type.tone, "◷")).join("") || '<p class="note">Henüz kayıtlı tip yok.</p>'}</div>
+    <button type="button" class="text-button" data-action="types">Etkinlik tiplerini düzenle</button>`,
+  );
+}
+function openTypes() {
+  showDialog(
+    "Etkinlik tipleri",
+    "",
+    `<div class="sheet-list">
+    ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-type="${type.id}"`, type.tone, "◷")).join("")}
+    ${sheetRow("Yeni etkinlik tipi", "", 'data-action="new-type"', "mint", "＋")}</div>`,
+  );
+}
+function routineCard(routine, today) {
+  const start = parseDate(routine.date);
+  const end = addDays(start, routine.days - 1);
+  const remaining = daysBetween(today, end) + 1;
+  const badge = start > today ? routine.days + " gün" : remaining + " gün kaldı";
+  return `<button type="button" class="routine-card sheet-row" data-routine="${routine.id}">
+    <span class="routine-card-heading"><strong>${escapeText(routine.title)}</strong><span class="routine-badge">${badge}</span></span>
+    <small>${shortDate.format(start)} – ${shortDate.format(end)} · ${routine.time}
+    ${routine.location ? " · " + escapeText(routine.location) : ""}</small>
+    <small>${routine.routineReminder ? "Rutin bildirimi · " + routine.routineReminder : "Rutin bildirimi kapalı"}</small>
+    </button>`;
+}
+function openRoutines() {
+  const today = midnight(new Date());
+  const active = [];
+  const upcoming = [];
+  for (const routine of routines) {
+    const offset = daysBetween(parseDate(routine.date), today);
+    if (offset < 0) upcoming.push(routine);
+    else if (offset < routine.days) active.push(routine);
+  }
+  showDialog(
+    "Devam eden rutinlerim",
+    "",
+    `<div class="sheet-list">
+    ${active.map((routine) => routineCard(routine, today)).join("") || '<p class="empty">Devam eden rutin yok.</p>'}</div>
+    ${
+      upcoming.length
+        ? `<h3 class="section-title">Başlayacak rutinler</h3><div class="sheet-list">
+      ${upcoming.map((routine) => routineCard(routine, today)).join("")}</div>`
+        : ""
+    }
+    <div class="actions"><button type="button" class="primary" data-action="new-routine">Rutin Oluştur</button></div>`,
+  );
+}
+function locationField(location) {
+  return `<label>Yer<input name="location" maxlength="160" value="${escapeText(location)}"></label>`;
+}
+function openRoutineEdit(existing) {
+  const routine = existing ?? {
+    title: "",
+    date: formatDate(selected),
+    days: 7,
+    time: "09:00",
+    minutes: 30,
+    tone: "mint",
+    routineReminder: "",
+    location: "",
+    note: "",
+  };
+  showDialog(
+    existing ? "Rutini düzenle" : "Rutin Oluştur",
+    "Başlangıç günü dahil, seçilen gün sayısı kadar her gün tekrarlanır.",
+    `<form class="fields" data-form="routine" data-id="${existing?.id ?? ""}">
+    <label>Ad<input name="title" maxlength="80" required value="${escapeText(routine.title)}"></label>
+    ${locationField(routine.location)}
+    <div class="field-pair"><label>Başlangıç tarihi<input type="date" name="date" value="${routine.date}" required></label>
+    <label>Gün sayısı<input type="number" name="days" min="1" step="1" value="${routine.days}" required></label></div>
+    ${clockFields(routine, false)}
+    <label>Rutin bildirimi (Android)<input type="time" name="routineReminder" value="${routine.routineReminder}"></label>
+    <p class="note">Her tekrar için seçtiğin saatte bildirim ayarlanır. Boş bırakırsan bildirim kapalıdır.</p>
+    <label>Not<textarea name="note" rows="2" maxlength="500">${escapeText(routine.note)}</textarea></label>
+    <div class="actions">${existing ? `<button type="button" class="danger" data-confirm-routine="${routine.id}">Rutini sil</button>` : ""}
+    <button type="submit" class="primary">Kaydet</button></div></form>`,
+  );
+}
+function colorOptions(tone) {
+  return Object.entries(tones)
+    .map(([key, label]) => `<option value="${key}" ${key === tone ? "selected" : ""}>${label}</option>`)
+    .join("");
+}
+function reminders(record) {
+  const choices = [
+    ["", "Kapalı"],
+    ["0", "Başlangıçta"],
+    ["15", "15 dakika önce"],
+    ["30", "30 dakika önce"],
+    ["60", "1 saat önce"],
+  ];
+  return `<label>Başlangıç hatırlatması<select name="reminder">${choices.map(([value, name]) => `<option value="${value}" ${record.reminder === value ? "selected" : ""}>${name}</option>`).join("")}</select></label>
+    <label class="check"><input name="atEnd" type="checkbox" ${record.atEnd ? "checked" : ""}> Bitişte bildir</label>`;
+}
+function clockFields(info, showReminders = true) {
+  return `<div class="field-pair"><label>Başlangıç saati<input type="time" name="time" required value="${info.time}"></label>
+    <label>Süre (dakika)<input type="number" name="minutes" min="1" max="43200" required value="${info.minutes}"></label></div>
+    <label>Renk<select name="tone">${colorOptions(info.tone)}</select></label>${showReminders ? reminders(info) : ""}`;
+}
+function openTypeEdit(existing) {
+  const type = existing ?? { title: "", time: "09:00", minutes: 60, tone: "mint", reminder: "", atEnd: false };
+  showDialog(
+    existing ? "Etkinlik tipini düzenle" : "Yeni etkinlik tipi",
+    "",
+    `<form class="fields" data-form="type" data-id="${existing?.id ?? ""}">
+    <label>Tip adı<input name="title" maxlength="80" required value="${escapeText(type.title)}"></label>${locationField(type.location)}${clockFields(type)}
+    <div class="actions">${existing ? `<button type="button" class="danger" data-delete-type="${type.id}">Tipi sil</button>` : ""}
+    <button type="submit" class="primary">Kaydet</button></div></form>`,
+  );
+}
+function openRecordEdit(kind, existing) {
+  const record = existing ?? {
+    title: "",
+    kind,
+    tone: "mint",
+    time: "09:00",
+    minutes: 60,
+    reminder: "",
+    atEnd: false,
+  };
+  const date = existing?.start ? formatDate(existing.start) : (existing?.date ?? formatDate(selected));
+  const info = existing?.start
+    ? { ...existing, time: timeFormat.format(existing.start), minutes: (existing.end - existing.start) / 60000 }
+    : record;
+  showDialog(
+    existing ? record.title : labels[kind] + " ekle",
+    existing?.start ? timeRange(existing) : dayFormat.format(selected),
+    `<form class="fields" data-form="record" data-kind="${kind}" data-id="${existing?.id ?? ""}">
+    <label>Ad<input name="title" maxlength="80" value="${escapeText(record.title)}" required></label>
+    <label>Tarih<input name="date" type="date" value="${date}" required></label>
+    ${
+      kind === "event"
+        ? locationField(record.location) + clockFields(info)
+        : `<label class="check"><input name="repeat" type="checkbox" ${record.repeat ? "checked" : ""}> Her yıl tekrarla</label>
+${kind === "important" ? `<label>Hatırlatma saati<input name="remindTime" type="time" value="${escapeText(record.remindTime ?? "")}"></label>` : ""}`
+    }
+    <label>Not<textarea name="note" rows="2" maxlength="500">${escapeText(record.note)}</textarea></label>
+    ${kind === "event" && existing ? '<button type="button" class="text-button" data-action="day-records">Bu tarihe ayrı gün kaydı ekle</button>' : ""}
+    <div class="actions">${existing ? `<button type="button" class="danger" data-delete-record="${existing.id}">Sil</button>` : ""}
+    <button type="submit" class="primary">Kaydet</button></div></form>`,
+  );
+}
+let importedBackup;
+let lastSync = "";
+
+function syncTime() {
+  const now = new Date();
+  return "Son eşitleme · " + dayFormat.format(now) + " " + timeFormat.format(now);
+}
+
+function notifyFailure(error) {
+  showDialog(
+    "İşlem tamamlanamadı",
+    error.message,
+    '<button type="button" class="control" data-action="close">Kapat</button>',
+  );
+}
+
+async function showSync() {
+  if (isPreview) {
+    showDialog(
+      "Cihaz eşitleme",
+      "Android ↔ Windows",
+      '<p class="note">Aynı yerel ağdaki cihazlar kurulu uygulamada eşleştirilebilir.</p>',
+    );
+    return;
+  }
+  if (Platform.kind === "windows") {
+    const { active, codes } = await Platform.call("lanInfo");
+    showDialog(
+      "Cihaz eşitleme",
+      lastSync,
+      `<div class="sheet-list">
+      ${
+        active
+          ? `<p>Android’de <strong>Cihaz eşitleme</strong> bölümüne bu bilgisayarın kodunu yapıştır.</p>
+        ${
+          codes
+            .map(({ address, code }) =>
+              sheetRow("Kodu kopyala", address, `data-copy-code="${escapeText(code)}"`, "mint", "↔"),
+            )
+            .join("") || '<p class="note">Yerel ağ adresi bulunamadı. Wi-Fi veya Ethernet bağlantısını kontrol et.</p>'
+        }
+        <button type="button" class="control" data-action="lan-stop">Eşitlemeyi durdur</button>`
+          : `<p>İki cihazı aynı ağa bağla. Eşitlemeyi başlattıktan sonra Windows uygulamasını açık bırak.</p>
+          <button type="button" class="primary" data-action="lan-start">Windows eşitlemesini başlat</button>`
+      }</div>`,
+    );
+    return;
+  }
+  const linked = await Platform.call("pairInfo");
+  showDialog(
+    "Cihaz eşitleme",
+    lastSync,
+    linked
+      ? `<div class="sheet-list">
+    <p>Eşleşen Windows bilgisayarı · ${escapeText(linked.address)}</p>
+    <button type="button" class="primary" data-action="sync-now">Şimdi eşitle</button>
+    <button type="button" class="control" data-action="pair-forget">Eşleşmeyi kaldır</button></div>`
+      : `<form class="fields" data-form="pair">
+      <p>Windows uygulamasında eşitlemeyi başlat ve eşleştirme kodunu kopyala.</p>
+      <label>Eşleştirme kodu<textarea name="code" rows="3" required maxlength="2048"></textarea></label>
+      <div class="actions"><button type="submit" class="primary">Eşleştir</button></div></form>`,
+  );
+}
+
+async function syncNow() {
+  showDialog("Takvim eşitleniyor", "Windows uygulamasını açık tut.", "");
+  await pending;
+  const remote = await Platform.call("lanSnapshot");
+  const calendar = await mergeWithChoice(working, Data.validate(remote.calendar));
+  await Platform.call("lanApply", { revision: remote.revision, calendar });
+  await commitNative(calendar);
+  working = stored.calendar;
+  putLists(working);
+  storageStatus.textContent = "Eşitlendi";
+  lastSync = syncTime();
+  announce("Windows ile eşitlendi.");
+  await showSync();
+}
+
+async function changePairing(data) {
+  if (data) await Platform.call("pairSet", data.trim());
+  else await Platform.call("pairForget");
+  await showSync();
+}
+
+async function showNotifications() {
+  const status = await Platform.call("notificationStatus");
+  showDialog(
+    "Bildirimler",
+    "",
+    `<div class="sheet-list">
+    <p>${status.allowed ? "Takvimim telefon bildirimi gönderebilir." : "Takvimim için telefon bildirim izni kapalı."}</p>
+    ${status.allowed ? "" : '<button type="button" class="primary" data-action="notification-permission">Bildirim iznini aç</button>'}
+    <p class="note">${status.exact ? "Bildirimler seçilen saat için ayarlanır." : "Tam zamanında bildirimler kapalı. Android bildirimleri geciktirebilir."}</p>
+    ${status.exact ? "" : '<button type="button" class="control" data-action="alarm-permission">Tam zamanında bildirime izin ver</button>'}</div>`,
+  );
+}
+
+function showBackup() {
+  showDialog(
+    "JSON yedeği",
+    "",
+    `<div class="sheet-list">
+    ${sheetRow(
+      isPreview ? "Örnek yedeği indir" : "JSON yedeği al",
+      "Etkinlikler, tipler ve rutinler",
+      'data-action="export"',
+      "mint",
+      "⇩",
+    )}
+    ${isPreview ? "" : sheetRow("JSON yedeğini geri yükle", "Birleştir veya takvimi değiştir", 'data-action="import"', "blue", "⇧")}</div>`,
+  );
+}
+
+async function exportCalendar() {
+  if (!isPreview) {
+    await pending;
+    if (await Platform.call("export", working)) announce("Yedek kaydedildi.");
+    return;
+  }
+  const snapshot = Data.applyChanges(Data.empty(), { types, records, routines }, "preview");
+  const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "takvimim-tasarim-ornegi.json";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function importSummary() {
+  const count = (collection) => Data.values(importedBackup, collection).length;
+  showDialog(
+    "Yedeği geri yükle",
+    "",
+    `<div class="sheet-list">
+    <p>${count("records")} takvim kaydı · ${count("types")} etkinlik tipi · ${count("routines")} rutin</p>
+    <button type="button" class="primary" data-action="import-merge">Birleştir</button>
+    <button type="button" class="control" data-action="import-replace-confirm">Mevcut takvimi değiştir</button></div>`,
+  );
+}
+
+async function readBackup() {
+  const text = await Platform.call("import");
+  if (text === null) return;
+  importedBackup = Data.parse(text);
+  importSummary();
+}
+
+async function applyBackup(replace) {
+  await pending;
+  const calendar = replace
+    ? Data.merge(working, importedBackup, stored.replica, new Map(), true).calendar
+    : await mergeWithChoice(working, importedBackup);
+  await commitNative(calendar);
+  working = stored.calendar;
+  putLists(working);
+  storageStatus.textContent = "Cihaza kaydedildi";
+  importedBackup = undefined;
+  if (dialog.open) dialog.close();
+  announce("Yedek geri yüklendi.");
+}
+
+function clockValues(data) {
+  return {
+    time: data.get("time"),
+    minutes: Number(data.get("minutes")),
+    tone: data.get("tone"),
+    location: String(data.get("location") ?? "").trim(),
+    reminder: data.get("reminder"),
+    atEnd: data.has("atEnd"),
+  };
+}
+function saveForm(event) {
+  const form = event.target;
+  if (!form.matches("[data-form]")) return;
+  event.preventDefault();
+  const data = new FormData(form);
+  if (form.dataset.form === "pair") {
+    changePairing(data.get("code")).catch(notifyFailure);
+    return;
+  }
+  const title = data.get("title").trim();
+  if (!title) {
+    form.elements.title.setCustomValidity("Bir ad gir.");
+    form.elements.title.reportValidity();
+    return;
+  }
+  const existingId = form.dataset.id;
+  if (form.dataset.form === "type") {
+    const type = { id: existingId || id(), title, ...clockValues(data) };
+    const index = types.findIndex((item) => item.id === type.id);
+    if (index < 0) types.push(type);
+    else types[index] = type;
+    persist();
+    openTypes();
+    announce("Etkinlik tipi kaydedildi.");
+    return;
+  }
+  const date = parseDate(data.get("date"));
+  if (form.dataset.form === "routine") {
+    const days = Number(data.get("days"));
+    if (!Number.isSafeInteger(days) || !Number.isFinite(addDays(date, days - 1).getTime())) {
+      form.elements.days.setCustomValidity("Geçerli bir gün sayısı gir.");
+      form.elements.days.reportValidity();
+      return;
+    }
+    const { time, minutes, tone, location } = clockValues(data);
+    const routine = {
+      id: existingId || id(),
+      title,
+      date: formatDate(date),
+      days,
+      time,
+      minutes,
+      tone,
+      location,
+      routineReminder: data.get("routineReminder"),
+      note: data.get("note"),
+    };
+    const index = routines.findIndex((item) => item.id === routine.id);
+    if (index < 0) routines.push(routine);
+    else routines[index] = routine;
+    persist();
+    dialog.close();
+    selectDay(date);
+    announce("Rutin kaydedildi.");
+    return;
+  }
+  const kind = form.dataset.kind;
+  const record =
+    kind === "event" ? timed(date, { title, ...clockValues(data) }) : allDay(date, title, kind, data.has("repeat"));
+  record.note = data.get("note");
+  record.remindTime = data.get("remindTime") ?? "";
+  if (existingId) record.id = existingId;
+  const index = records.findIndex((item) => item.id === record.id);
+  if (index < 0) records.push(record);
+  else records[index] = record;
+  persist();
+  dialog.close();
+  selectDay(date);
+  announce("Kayıt kaydedildi.");
+}
+document.addEventListener("submit", saveForm);
+document.addEventListener("input", (event) => {
+  if (event.target.matches('input[name="title"], input[name="days"]')) event.target.setCustomValidity("");
+});
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("button") ?? event.target.closest(".cell")?.querySelector(".day-select");
+  if (!button) return;
+  const {
+    action,
+    date,
+    context,
+    viewMode,
+    record,
+    routine,
+    filter,
+    preset,
+    type,
+    deleteType,
+    deleteRecord,
+    confirmRoutine,
+    deleteRoutine,
+    copyCode,
+  } = button.dataset;
+  if (copyCode)
+    Platform.call("copy", copyCode)
+      .then(() => announce("Eşleştirme kodu kopyalandı."))
+      .catch(notifyFailure);
+  if (viewMode) chooseView(viewMode);
+  if (date) {
+    selected = parseDate(date);
+    chooseView("day", true);
+  }
+  if (record) {
+    const item = records.find((current) => current.id === record);
+    if (item) {
+      selectDay(parseDate(context));
+      openRecordEdit(item.kind, item);
+    }
+  }
+  if (routine) {
+    const item = routines.find((current) => current.id === routine);
+    if (item) openRoutineEdit(item);
+  }
+  if (filter) {
+    if (hiddenKinds.has(filter)) hiddenKinds.delete(filter);
+    else hiddenKinds.add(filter);
+    button.setAttribute("aria-pressed", String(!hiddenKinds.has(filter)));
+    render();
+  }
+  if (preset) {
+    const item = types.find((current) => current.id === preset);
+    if (item) {
+      records.push(timed(selected, item));
+      persist();
+      hiddenKinds.delete("event");
+      document.querySelector('[data-filter="event"]').setAttribute("aria-pressed", "true");
+      dialog.close();
+      render();
+      announce(item.title + " eklendi.");
+    }
+  }
+  if (type) openTypeEdit(types.find((item) => item.id === type));
+  if (deleteType) {
+    const index = types.findIndex((item) => item.id === deleteType);
+    if (index >= 0) types.splice(index, 1);
+    persist();
+    openTypes();
+    announce("Etkinlik tipi silindi.");
+  }
+  if (deleteRecord) {
+    const index = records.findIndex((item) => item.id === deleteRecord);
+    if (index >= 0) records.splice(index, 1);
+    persist();
+    dialog.close();
+    render();
+    announce("Kayıt silindi.");
+  }
+  if (confirmRoutine) {
+    const item = routines.find((current) => current.id === confirmRoutine);
+    if (item)
+      showDialog(
+        "Rutini sil",
+        item.title,
+        `<p>Bu rutinin takvimdeki tüm tekrarları silinecek.</p>
+      <div class="actions"><button type="button" class="control" data-routine="${item.id}">Vazgeç</button>
+        <button type="button" class="danger" data-delete-routine="${item.id}">Tüm tekrarları sil</button></div>`,
+      );
+  }
+  if (deleteRoutine) {
+    const index = routines.findIndex((item) => item.id === deleteRoutine);
+    if (index >= 0) routines.splice(index, 1);
+    persist();
+    render();
+    openRoutines();
+    announce("Rutin silindi.");
+  }
+  switch (action) {
+    case "calendar":
+      chooseView("month");
+      break;
+    case "today":
+      selectDay(midnight(new Date()));
+      break;
+    case "prev":
+      navigate(-1);
+      break;
+    case "next":
+      navigate(1);
+      break;
+    case "add":
+      openAddMenu();
+      break;
+    case "events":
+      openEventMenu();
+      break;
+    case "types":
+      openTypes();
+      break;
+    case "routines":
+      openRoutines();
+      break;
+    case "new-routine":
+      openRoutineEdit();
+      break;
+    case "new-type":
+      openTypeEdit();
+      break;
+    case "event":
+    case "holiday":
+    case "important":
+      openRecordEdit(action);
+      break;
+    case "day-records":
+      showDialog(
+        "Gün kaydı ekle",
+        dayFormat.format(selected),
+        `<div class="sheet-list">
+  ${sheetRow("Resmi tatil", "", 'data-action="holiday"', "peach", "⚑")}
+  ${sheetRow("Önemli Gün", "", 'data-action="important"', "sun", "★")}</div>`,
+      );
+      break;
+    case "sync":
+      showSync().catch(notifyFailure);
+      break;
+    case "backup":
+      showBackup();
+      break;
+    case "export":
+      exportCalendar().catch(notifyFailure);
+      break;
+    case "lan-start":
+      Platform.call("lanStart").then(showSync).catch(notifyFailure);
+      break;
+    case "lan-stop":
+      Platform.call("lanStop").then(showSync).catch(notifyFailure);
+      break;
+    case "pair-forget":
+      changePairing().catch(notifyFailure);
+      break;
+    case "sync-now":
+      syncNow().catch(notifyFailure);
+      break;
+    case "notifications":
+      showNotifications().catch(notifyFailure);
+      break;
+    case "notification-permission":
+      Platform.call("requestNotifications").then(showNotifications).catch(notifyFailure);
+      break;
+    case "alarm-permission":
+      Platform.call("requestExactAlarm").catch(notifyFailure);
+      break;
+    case "import":
+      readBackup().catch(notifyFailure);
+      break;
+    case "import-merge":
+      applyBackup(false).catch(notifyFailure);
+      break;
+    case "import-replace-confirm":
+      showDialog(
+        "Mevcut takvimi değiştir",
+        "",
+        `<p>Bu cihazda yedekte olmayan kayıtlar silinir. Bu silmeler diğer cihazla eşitlenir.</p>
+        <div class="actions"><button type="button" class="control" data-action="import-summary">Vazgeç</button>
+        <button type="button" class="danger" data-action="import-replace">Değiştir</button></div>`,
+      );
+      break;
+    case "import-summary":
+      importSummary();
+      break;
+    case "import-replace":
+      applyBackup(true).catch(notifyFailure);
+      break;
+    case "reload":
+      location.reload();
+      break;
+    case "close":
+      dialog.close();
+      break;
+  }
+});
+dialog.addEventListener("click", (event) => {
+  if (event.target === dialog) dialog.close();
+});
+start().catch((error) => {
+  document.querySelector(".shell").inert = true;
+  document.querySelector(".mobile-nav").inert = true;
+  showDialog(
+    "Takvim açılamadı",
+    error.message,
+    '<button type="button" class="primary" data-action="reload">Tekrar dene</button>',
+  );
+});
+setInterval(() => {
+  if (!dialog.open && !calendar.contains(document.activeElement) && !schedule.contains(document.activeElement))
+    render();
+}, 60000);
+
+window.takvimBack = () => {
+  if (dialog.open) {
+    dialog.close();
+    return true;
+  }
+  if (view !== "month") {
+    chooseView("month");
+    return true;
+  }
+  return false;
+};
+
+window.takvimResume = () => {
+  if (dialog.open && document.querySelector("#dialog-title").textContent === "Bildirimler") {
+    showNotifications().catch(notifyFailure);
+  }
+};
