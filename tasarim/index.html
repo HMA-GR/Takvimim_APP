@@ -194,17 +194,36 @@
         margin-top: 3px;
       }
       .top-controls,
-      .month-nav {
+      .month-nav,
+      .view-switch {
         display: flex;
         align-items: center;
         gap: 9px;
       }
-      .month-nav {
+      .month-nav,
+      .view-switch {
         gap: 3px;
         padding: 3px;
         background: var(--paper);
         border: 1px solid var(--line);
         border-radius: 11px;
+      }
+      .view-switch {
+        gap: 2px;
+      }
+      .view-switch button {
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        padding: 6px 11px;
+        font-weight: 700;
+      }
+      .view-switch button:hover {
+        background: var(--light);
+      }
+      .view-switch button[aria-pressed="true"] {
+        background: var(--green);
+        color: white;
       }
       .control,
       .primary,
@@ -249,14 +268,8 @@
         background: transparent;
         color: var(--green);
       }
-      .layout {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(246px, 276px);
-        gap: 18px;
-        align-items: start;
-      }
       .calendar,
-      .agenda {
+      .schedule {
         border: 1px solid var(--line);
         border-radius: 18px;
         background: var(--paper);
@@ -284,7 +297,7 @@
       }
       .cell {
         min-width: 0;
-        min-height: clamp(76px, 11.1vh, 111px);
+        min-height: clamp(76px, calc((100dvh - 200px) / var(--weeks, 5)), 160px);
         padding: 5px;
         display: flex;
         flex-direction: column;
@@ -322,7 +335,8 @@
         border: 0;
         background: transparent;
         position: absolute;
-        inset: 0;
+        inset: 0 0 auto;
+        min-height: 37px;
         width: 100%;
         border-radius: 0;
         text-align: left;
@@ -413,42 +427,57 @@
         --tone-ink: #70520c;
         --tone-dot: #cea542;
       }
-      .agenda {
-        padding: 18px;
-        min-height: 220px;
+      .schedule-row {
+        display: grid;
+        grid-template-columns: 66px repeat(var(--days), minmax(0, 1fr));
       }
-      .agenda-heading {
-        display: flex;
-        align-items: start;
-        justify-content: space-between;
-        gap: 7px;
-        margin-bottom: 17px;
+      .schedule-row + .schedule-row {
+        border-top: 1px solid #e8eee9;
       }
-      .agenda-heading h2 {
-        font-size: 20px;
-        line-height: 1.24;
-        letter-spacing: -0.5px;
+      .schedule-header {
+        background: #f8fbf8;
       }
-      .agenda-heading p {
-        margin-top: 4px;
-        font-size: 12px;
+      .schedule-label {
         color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+        padding: 10px 8px;
+        text-align: center;
       }
-      .agenda-heading .icon {
+      .schedule-date {
+        border: 0;
+        border-left: 1px solid #e8eee9;
+        color: var(--ink);
+        background: transparent;
+        padding: 8px 2px;
+        font-size: 13px;
+        font-weight: 750;
+      }
+      .schedule-date:hover,
+      .schedule-date[aria-current="date"] {
         background: var(--light);
         color: var(--green);
-        border-radius: 9px;
-        font-size: 21px;
       }
-      .agenda .group-label {
-        font-size: 11px;
-        color: var(--muted);
-        font-weight: 740;
-        margin: 16px 0 7px;
+      .schedule-date.past,
+      .schedule-slot.past,
+      .schedule-label.past {
+        background: #f5f8f5;
+        color: #6f8279;
       }
-      .agenda-list {
+      .schedule-slot {
         display: grid;
-        gap: 8px;
+        gap: 4px;
+        align-content: start;
+        border-left: 1px solid #e8eee9;
+        padding: 4px;
+        min-height: 43px;
+      }
+      .schedule-marker {
+        color: var(--green);
+        font-size: 11px;
+        font-weight: 750;
+        border-top: 1px solid #87bea0;
+        padding: 2px 0;
       }
       .record {
         width: 100%;
@@ -501,20 +530,35 @@
         margin-left: auto;
         color: #547068;
       }
-      .time-line {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--green);
-        font-size: 10px;
-        font-weight: 750;
-        margin: 4px 0 1px;
+      .routine-card.sheet-row {
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+        padding: 11px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
       }
-      .time-line::after {
-        content: "";
-        height: 1px;
-        background: #b7dbcb;
-        flex: 1;
+      .routine-card-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        gap: 8px;
+      }
+      .routine-card strong,
+      .routine-card small {
+        overflow-wrap: anywhere;
+      }
+      .routine-card small {
+        color: var(--muted);
+      }
+      .routine-badge {
+        padding: 2px 7px;
+        border-radius: 6px;
+        background: var(--light);
+        color: var(--green);
+        white-space: nowrap;
+        font-size: 12px;
+        font-weight: 750;
       }
       .empty {
         font-size: 13px;
@@ -590,7 +634,7 @@
       .sheet-row:hover {
         background: #f1f8f2;
       }
-      .sheet-row span:last-child {
+      .sheet-row > span:last-child {
         margin-left: auto;
         color: var(--muted);
       }
@@ -693,26 +737,11 @@
         .rail {
           padding-inline: 13px;
         }
-        .layout {
-          grid-template-columns: minmax(0, 1fr) 235px;
-          gap: 13px;
-        }
         main {
           padding-inline: 22px;
         }
-        .agenda {
-          padding: 13px;
-        }
-      }
-      @media (max-width: 1000px) {
-        .layout {
-          grid-template-columns: minmax(0, 1fr);
-        }
-        .agenda {
-          min-height: 0;
-        }
-        .cell {
-          min-height: 83px;
+        .top {
+          flex-wrap: wrap;
         }
       }
       @media (max-width: 680px) {
@@ -743,6 +772,14 @@
           margin: 0 3px 14px;
           align-items: end;
         }
+        .top-controls {
+          width: 100%;
+          justify-content: space-between;
+        }
+        .view-switch button {
+          padding: 5px 9px;
+          font-size: 12px;
+        }
         h1 {
           font-size: 27px;
           letter-spacing: -1.15px;
@@ -767,11 +804,8 @@
         .top-controls .primary {
           display: none;
         }
-        .layout {
-          gap: 10px;
-        }
         .calendar,
-        .agenda {
+        .schedule {
           border-radius: 12px;
         }
         .weekday {
@@ -779,12 +813,13 @@
           font-size: 10px;
         }
         .cell {
-          min-height: 65px;
+          min-height: clamp(65px, calc((100dvh - 240px) / var(--weeks, 5)), 100px);
           padding: 2px;
           gap: 1px;
         }
         .day-select {
           padding: 3px;
+          min-height: 27px;
         }
         .date-number {
           min-width: 21px;
@@ -806,17 +841,31 @@
           font-size: 8px;
           padding: 0 2px;
         }
-        .agenda {
-          padding: 13px;
+        .schedule-row {
+          grid-template-columns: 42px repeat(var(--days), minmax(0, 1fr));
         }
-        .agenda-heading {
-          margin-bottom: 9px;
+        .schedule-label,
+        .schedule-date,
+        .schedule-marker {
+          font-size: 10px;
         }
-        .agenda-heading h2 {
-          font-size: 17px;
+        .schedule-label {
+          padding-inline: 2px;
         }
-        .agenda .group-label {
-          margin-top: 8px;
+        .schedule[data-view="week"] .schedule-slot {
+          padding: 2px;
+        }
+        .schedule[data-view="week"] .record {
+          padding: 3px 2px;
+          gap: 0;
+        }
+        .schedule[data-view="week"] .record-mark,
+        .schedule[data-view="week"] .arrow {
+          display: none;
+        }
+        .schedule[data-view="week"] .record strong,
+        .schedule[data-view="week"] .record small {
+          font-size: 9px;
         }
         .caption {
           font-size: 11px;
@@ -892,6 +941,9 @@
           <button type="button" data-action="types">
             <span class="nav-icon" aria-hidden="true">▤</span> Etkinlik tipleri
           </button>
+          <button type="button" data-action="routines">
+            <span class="nav-icon" aria-hidden="true">↻</span> Rutinlerini gör
+          </button>
           <button type="button" data-action="sync">
             <span class="nav-icon" aria-hidden="true">↔</span> Cihaz eşitleme
           </button>
@@ -916,8 +968,13 @@
       <main>
         <div class="mobile-brand"><span aria-hidden="true" class="brand-icon">▦</span>Takvimim</div>
         <header class="top">
-          <h1 id="month"></h1>
+          <h1 id="period-title" tabindex="-1"></h1>
           <div class="top-controls">
+            <div class="view-switch" role="group" aria-label="Takvim görünümü">
+              <button type="button" data-view-mode="month" aria-pressed="true">Ay</button>
+              <button type="button" data-view-mode="week" aria-pressed="false">Hafta</button>
+              <button type="button" data-view-mode="day" aria-pressed="false">Gün</button>
+            </div>
             <button type="button" class="control" data-action="today">Bugün</button>
             <div class="month-nav">
               <button type="button" class="icon" data-action="prev" aria-label="Önceki ay">‹</button>
@@ -926,27 +983,27 @@
             <button type="button" class="primary" data-action="add"><span aria-hidden="true">＋</span>Ekle</button>
           </div>
         </header>
-        <div class="layout">
-          <section class="calendar" aria-labelledby="month">
-            <div class="weekday-row" aria-hidden="true">
-              <div class="weekday">Pzt</div>
-              <div class="weekday">Sal</div>
-              <div class="weekday">Çar</div>
-              <div class="weekday">Per</div>
-              <div class="weekday">Cum</div>
-              <div class="weekday">Cmt</div>
-              <div class="weekday">Paz</div>
-            </div>
-            <div id="calendar" class="calendar-grid"></div>
-          </section>
-          <section class="agenda" id="agenda" aria-labelledby="agenda-title"></section>
-        </div>
+        <section class="calendar" id="month-view" aria-labelledby="period-title">
+          <div class="weekday-row" aria-hidden="true">
+            <div class="weekday">Pzt</div>
+            <div class="weekday">Sal</div>
+            <div class="weekday">Çar</div>
+            <div class="weekday">Per</div>
+            <div class="weekday">Cum</div>
+            <div class="weekday">Cmt</div>
+            <div class="weekday">Paz</div>
+          </div>
+          <div id="calendar" class="calendar-grid"></div>
+        </section>
+        <section class="schedule" id="schedule" aria-labelledby="period-title" hidden></section>
         <p class="caption"><i aria-hidden="true"></i> Geçmiş tarihler ve biten etkinlikler daha silik görünür.</p>
       </main>
     </div>
     <nav class="mobile-nav" aria-label="Mobil menü">
       <button type="button" data-action="calendar"><span class="nav-icon" aria-hidden="true">▦</span>Takvim</button>
-      <button type="button" data-action="types"><span class="nav-icon" aria-hidden="true">▤</span>Tipler</button>
+      <button type="button" data-action="routines" aria-label="Rutinlerini gör">
+        <span class="nav-icon" aria-hidden="true">↻</span>Rutinler
+      </button>
       <button type="button" class="mobile-add" data-action="add">
         <span class="nav-icon" aria-hidden="true">＋</span>Ekle
       </button>
@@ -966,9 +1023,10 @@
     <div class="toast" id="toast" role="status" hidden></div>
     <script>
       "use strict";
-      const monthLabel = document.querySelector("#month");
+      const periodTitle = document.querySelector("#period-title");
+      const monthView = document.querySelector("#month-view");
       const calendar = document.querySelector("#calendar");
-      const agenda = document.querySelector("#agenda");
+      const schedule = document.querySelector("#schedule");
       const dialog = document.querySelector("#dialog");
       const dialogBody = document.querySelector("#dialog-body");
       const toast = document.querySelector("#toast");
@@ -979,6 +1037,8 @@
       const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
       const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long" });
       const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
+      const weekdayFormat = new Intl.DateTimeFormat("tr-TR", { weekday: "short" });
+      const viewLabels = { month: "ay", week: "hafta", day: "gün" };
       const hiddenKinds = new Set();
 
       function midnight(date) {
@@ -986,6 +1046,13 @@
       }
       function addDays(date, count) {
         return new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
+      }
+      function startOfWeek(date) {
+        return addDays(date, -((date.getDay() + 6) % 7));
+      }
+      function daysBetween(first, second) {
+        const dayNumber = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+        return (dayNumber(second) - dayNumber(first)) / 86400000;
       }
       function formatDate(date) {
         const format = (value) => String(value).padStart(2, "0");
@@ -1029,14 +1096,14 @@
         { id: id(), title: "Ders", time: "16:00", minutes: 90, tone: "peach", reminder: "15", atEnd: false },
       ];
       let selected = midnight(new Date());
-      let month = new Date(selected.getFullYear(), selected.getMonth(), 1);
+      let view = "month";
       let toastTimer;
 
       function timed(date, type, overrides = {}) {
         const values = { ...type, ...overrides };
         const start = values.start ?? at(date, values.time);
         return {
-          id: id(),
+          id: overrides.id ?? id(),
           kind: "event",
           title: values.title,
           tone: values.tone,
@@ -1045,6 +1112,7 @@
           reminder: values.reminder,
           atEnd: values.atEnd,
           note: values.note ?? "",
+          location: values.location ?? "",
         };
       }
       function allDay(date, title, kind, repeat = false) {
@@ -1087,28 +1155,87 @@
         ];
       }
       const records = makeDemo(selected);
+      const routines = [
+        {
+          id: id(),
+          title: "Sabah yürüyüşü",
+          date: formatDate(addDays(selected, -1)),
+          days: 5,
+          time: "07:30",
+          minutes: 30,
+          location: "Park",
+          tone: "mint",
+          routineReminder: "07:15",
+          note: "",
+        },
+      ];
+      const storageKey = "takvimim-tasarim-v2";
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        if (saved) {
+          types.splice(0, types.length, ...saved.types);
+          records.splice(
+            0,
+            records.length,
+            ...saved.records.map((record) =>
+              record.kind === "event"
+                ? { ...record, start: new Date(record.start), end: new Date(record.end) }
+                : record,
+            ),
+          );
+          routines.splice(0, routines.length, ...saved.routines);
+          counter = saved.counter;
+        }
+      } catch {
+        // The preview can run in memory when browser storage is unavailable.
+      }
+      function persist() {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({ types, records, routines, counter }));
+        } catch {
+          // Calendar interactions still work until the page is reloaded.
+        }
+      }
+      function routineEntriesOn(date) {
+        const endOfDay = addDays(date, 1);
+        return routines.flatMap((routine) => {
+          const startDate = parseDate(routine.date);
+          const index = daysBetween(startDate, date);
+          const first = Math.max(index - Math.ceil(routine.minutes / 1440), 0);
+          const last = Math.min(index, routine.days - 1);
+          const entries = [];
+          for (let offset = first; offset <= last; offset++) {
+            const occurrenceDate = addDays(startDate, offset);
+            const entry = timed(occurrenceDate, routine, { id: `routine-${routine.id}-${offset}` });
+            if (entry.start < endOfDay && entry.end > date) entries.push({ ...entry, routineId: routine.id });
+          }
+          return entries;
+        });
+      }
 
       function entriesOn(date) {
         const dateKey = formatDate(date);
         const endOfDay = addDays(date, 1);
-        return records
-          .filter((record) => {
-            if (hiddenKinds.has(record.kind)) return false;
-            if (record.kind === "event") return record.start < endOfDay && record.end > date;
-            return record.repeat ? record.date.slice(5) === dateKey.slice(5) : record.date === dateKey;
-          })
-          .sort((first, second) => {
-            if (first.kind !== "event")
-              return second.kind === "event" ? -1 : first.title.localeCompare(second.title, "tr");
-            if (second.kind !== "event") return 1;
-            return first.start - second.start;
-          });
+        const matching = records.filter((record) => {
+          if (hiddenKinds.has(record.kind)) return false;
+          if (record.kind === "event") return record.start < endOfDay && record.end > date;
+          return record.repeat ? record.date.slice(5) === dateKey.slice(5) : record.date === dateKey;
+        });
+        if (!hiddenKinds.has("event")) matching.push(...routineEntriesOn(date));
+        return matching.sort((first, second) => {
+          if (first.kind !== "event")
+            return second.kind === "event" ? -1 : first.title.localeCompare(second.title, "tr");
+          if (second.kind !== "event") return 1;
+          return first.start - second.start;
+        });
       }
       function isPast(record, date, now) {
         if (record.kind === "event") return record.end <= now;
         return date < midnight(now);
       }
       function recordIcon(record) {
+        if (record.routineId) return "↻";
         if (record.kind === "holiday") return "⚑";
         if (record.kind === "important") return "★";
         return "◷";
@@ -1126,11 +1253,20 @@
           timeFormat.format(record.end)
         );
       }
+      function recordTarget(record) {
+        return record.routineId ? `data-routine="${record.routineId}"` : `data-record="${record.id}"`;
+      }
+      function recordPrefix(record, date) {
+        if (record.routineId || record.kind !== "event") return recordIcon(record) + " ";
+        return record.start < date ? "↪︎ " : "";
+      }
       function renderMonth(now) {
-        const firstDay = addDays(month, -((month.getDay() + 6) % 7));
+        const month = new Date(selected.getFullYear(), selected.getMonth(), 1);
+        const firstDay = startOfWeek(month);
         const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
         const rows = Math.ceil((((month.getDay() + 6) % 7) + daysInMonth) / 7);
-        monthLabel.textContent = monthFormat.format(month);
+        calendar.style.setProperty("--weeks", String(rows));
+        periodTitle.textContent = monthFormat.format(month);
         calendar.innerHTML = Array.from({ length: rows * 7 }, (_, index) => {
           const date = addDays(firstDay, index);
           const dateKey = formatDate(date);
@@ -1154,56 +1290,140 @@
         .slice(0, 2)
         .map(
           (record) =>
-            `<button type="button" class="entry ${isPast(record, date, now) ? "done" : ""}" data-tone="${record.tone}" data-record="${record.id}" data-context="${dateKey}" aria-label="${escapeText(record.title)}, ${dayFormat.format(date)}" title="${escapeText(record.title)}">${record.kind === "event" ? (record.start < date ? "↪︎ " : "") : recordIcon(record) + " "}${escapeText(record.title)}</button>`,
+            `<button type="button" class="entry ${isPast(record, date, now) ? "done" : ""}" data-tone="${record.tone}" ${recordTarget(record)} data-context="${dateKey}" aria-label="${escapeText(record.title)}, ${dayFormat.format(date)}" title="${escapeText(record.title)}">${recordPrefix(record, date)}${escapeText(record.title)}</button>`,
         )
         .join("")}
       ${items.length > 2 ? `<button type="button" class="entry more" data-date="${dateKey}" aria-label="${items.length - 2} kayıt daha">+${items.length - 2} daha</button>` : ""}</div>
       </div>`;
         }).join("");
       }
-      function agendaRecord(record, now) {
+      function scheduleRecord(record, date, now) {
         const summary =
           record.kind === "event" ? timeRange(record) : labels[record.kind] + (record.repeat ? " · Her yıl" : "");
-        return `<button type="button" class="record ${isPast(record, selected, now) ? "done" : ""}" data-tone="${record.tone}" data-record="${record.id}" data-context="${formatDate(selected)}">
-    <span class="record-mark" aria-hidden="true">${recordIcon(record)}</span><span><strong>${escapeText(record.title)}</strong><small>${summary}</small></span><span class="arrow" aria-hidden="true">›</span></button>`;
+        return `<button type="button" class="record ${isPast(record, date, now) ? "done" : ""}"
+          data-tone="${record.tone}" ${recordTarget(record)} data-context="${formatDate(date)}">
+          <span class="record-mark" aria-hidden="true">${recordIcon(record)}</span>
+          <span><strong>${escapeText(record.title)}</strong><small>${summary}</small>
+          ${record.location ? `<small>${escapeText(record.location)}</small>` : ""}</span>
+          <span class="arrow" aria-hidden="true">›</span></button>`;
       }
-      function renderAgenda(now) {
-        const today = sameDay(now, selected);
-        const items = entriesOn(selected);
-        const specials = items.filter((record) => record.kind !== "event");
-        const timedRecords = items.filter((record) => record.kind === "event");
-        const marker = `<div class="time-line">Şimdi ${timeFormat.format(now)}</div>`;
-        let markerShown = false;
-        const list = timedRecords
-          .map((record) => {
-            const showHere = today && !markerShown && record.start >= now;
-            if (showHere) markerShown = true;
-            return (showHere ? marker : "") + agendaRecord(record, now);
+      function chooseView(next, focus = false) {
+        view = next;
+        render();
+        if (focus) periodTitle.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+      function renderSchedule(now) {
+        const isWeek = view === "week";
+        const first = isWeek ? startOfWeek(selected) : selected;
+        const dates = Array.from({ length: isWeek ? 7 : 1 }, (_, index) => addDays(first, index));
+        const columns = dates.map((date) => {
+          const entries = entriesOn(date);
+          const timed = new Map();
+          const continuations = [];
+          for (const record of entries.filter((item) => item.kind === "event")) {
+            if (record.start < date) {
+              continuations.push(record);
+              continue;
+            }
+            const hour = record.start.getHours();
+            if (!timed.has(hour)) timed.set(hour, []);
+            timed.get(hour).push(record);
+          }
+          return { date, timed, continuations, specials: entries.filter((item) => item.kind !== "event") };
+        });
+        const today = midnight(now);
+        const hour = now.getHours();
+        const occupiedHours = columns.flatMap((column) => [...column.timed.keys()]);
+        if (dates.some((date) => sameDay(date, today))) occupiedHours.push(hour);
+        const firstHour = Math.min(8, ...occupiedHours);
+        const lastHour = Math.max(20, ...occupiedHours);
+        schedule.dataset.view = view;
+        schedule.style.setProperty("--days", String(dates.length));
+        periodTitle.textContent = isWeek
+          ? shortDate.format(first) + " – " + shortDate.format(dates.at(-1)) + " " + dates.at(-1).getFullYear()
+          : dayFormat.format(selected);
+        const datesHeader = isWeek
+          ? `<div class="schedule-row schedule-header">
+          <span class="schedule-label">Saat</span>
+          ${dates
+            .map(
+              (date) => `<button type="button" class="schedule-date ${date < today ? "past" : ""}"
+            data-date="${formatDate(date)}" aria-label="${dayFormat.format(date)}"
+            ${sameDay(date, today) ? 'aria-current="date"' : ""}>${weekdayFormat.format(date)} ${date.getDate()}</button>`,
+            )
+            .join("")}
+          </div>`
+          : "";
+        const extraRows = [
+          ["specials", "Tüm gün"],
+          ["continuations", "Devam eden"],
+        ]
+          .map(([key, label]) => {
+            if (!columns.some((column) => column[key].length)) return "";
+            return `<div class="schedule-row">
+            <span class="schedule-label">${label}</span>
+            ${columns
+              .map(
+                (column) => `<div class="schedule-slot ${column.date < today ? "past" : ""}">
+              ${column[key].map((record) => scheduleRecord(record, column.date, now)).join("")}</div>`,
+              )
+              .join("")}</div>`;
           })
           .join("");
-        agenda.innerHTML = `<div class="agenda-heading"><div><h2 id="agenda-title">${dayFormat.format(selected)}</h2><p>${today ? "Bugün · " : ""}${items.length} kayıt</p></div>
-    <button type="button" class="icon" data-action="add" aria-label="Seçili güne ekle">＋</button></div>
-    ${specials.length ? `<h3 class="group-label">Gün kayıtları</h3><div class="agenda-list">${specials.map((record) => agendaRecord(record, now)).join("")}</div>` : ""}
-    ${timedRecords.length ? `<h3 class="group-label">Etkinlikler</h3><div class="agenda-list">${list}${today && !markerShown ? marker : ""}</div>` : ""}
-    ${items.length ? "" : '<p class="empty">Bu gün için görünür kayıt yok.</p>'}`;
+        const hourRows = Array.from({ length: lastHour - firstHour + 1 }, (_, index) => {
+          const rowHour = firstHour + index;
+          const label = String(rowHour).padStart(2, "0") + ":00";
+          return `<div class="schedule-row"><span class="schedule-label ${!isWeek && (selected < today || (sameDay(selected, today) && rowHour < hour)) ? "past" : ""}">${label}</span>
+            ${columns
+              .map(({ date, timed }) => {
+                const isToday = sameDay(date, today);
+                const past = date < today || (isToday && rowHour < hour);
+                const records = timed.get(rowHour) ?? [];
+                let content = records.map((record) => scheduleRecord(record, date, now)).join("");
+                if (isToday && rowHour === hour) {
+                  const marker = `<div class="schedule-marker">Şimdi ${timeFormat.format(now)}</div>`;
+                  content =
+                    records
+                      .filter((record) => record.start < now)
+                      .map((record) => scheduleRecord(record, date, now))
+                      .join("") +
+                    marker +
+                    records
+                      .filter((record) => record.start >= now)
+                      .map((record) => scheduleRecord(record, date, now))
+                      .join("");
+                }
+                return `<div class="schedule-slot ${past ? "past" : ""}">${content}</div>`;
+              })
+              .join("")}</div>`;
+        }).join("");
+        schedule.innerHTML = datesHeader + extraRows + hourRows;
       }
       function render() {
         const now = new Date();
-        renderMonth(now);
-        renderAgenda(now);
+        monthView.hidden = view !== "month";
+        schedule.hidden = view === "month";
+        for (const button of document.querySelectorAll("[data-view-mode]")) {
+          button.setAttribute("aria-pressed", String(button.dataset.viewMode === view));
+        }
+        document.querySelector('[data-action="prev"]').setAttribute("aria-label", "Önceki " + viewLabels[view]);
+        document.querySelector('[data-action="next"]').setAttribute("aria-label", "Sonraki " + viewLabels[view]);
+        if (view === "month") renderMonth(now);
+        else renderSchedule(now);
       }
-      function selectDay(date, reveal = false) {
+      function selectDay(date) {
         selected = date;
-        month = new Date(date.getFullYear(), date.getMonth(), 1);
         render();
-        if (reveal && matchMedia("(max-width:680px)").matches) agenda.scrollIntoView({ block: "nearest" });
       }
-      function navigateMonth(offset) {
-        const next = new Date(month.getFullYear(), month.getMonth() + offset, 1);
-        const now = new Date();
-        selectDay(
-          next.getFullYear() === now.getFullYear() && next.getMonth() === now.getMonth() ? midnight(now) : next,
-        );
+      function navigate(offset) {
+        if (view !== "month") {
+          selectDay(addDays(selected, offset * (view === "week" ? 7 : 1)));
+          return;
+        }
+        const month = new Date(selected.getFullYear(), selected.getMonth() + offset, 1);
+        const today = midnight(new Date());
+        selectDay(month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() ? today : month);
       }
       function announce(message) {
         clearTimeout(toastTimer);
@@ -1237,10 +1457,11 @@
       }
       function openEventMenu() {
         showDialog(
-          "Etkinlik ekle",
+          "Etkinlik Ekle",
           dayFormat.format(selected),
           `<div class="sheet-list">
-    ${sheetRow("Yeni etkinlik", "Saat ve süreyi belirle", 'data-action="event"', "mint", "＋")}</div>
+    ${sheetRow("Yeni etkinlik", "Saat, süre ve yer", 'data-action="event"', "mint", "＋")}
+    ${sheetRow("Rutin Oluştur", "Ardışık günlerde tekrarlayan etkinlik", 'data-action="new-routine"', "blue", "↻")}</div>
     <h3 class="section-title">Kayıtlı etkinlik tipleri</h3><div class="sheet-list">
     ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-preset="${type.id}"`, type.tone, "◷")).join("") || '<p class="note">Henüz kayıtlı tip yok.</p>'}</div>
     <button type="button" class="text-button" data-action="types">Etkinlik tiplerini düzenle</button>`,
@@ -1253,6 +1474,72 @@
           `<div class="sheet-list">
     ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-type="${type.id}"`, type.tone, "◷")).join("")}
     ${sheetRow("Yeni etkinlik tipi", "", 'data-action="new-type"', "mint", "＋")}</div>`,
+        );
+      }
+      function routineCard(routine, today) {
+        const start = parseDate(routine.date);
+        const end = addDays(start, routine.days - 1);
+        const remaining = daysBetween(today, end) + 1;
+        const badge = start > today ? routine.days + " gün" : remaining + " gün kaldı";
+        return `<button type="button" class="routine-card sheet-row" data-routine="${routine.id}">
+          <span class="routine-card-heading"><strong>${escapeText(routine.title)}</strong><span class="routine-badge">${badge}</span></span>
+          <small>${shortDate.format(start)} – ${shortDate.format(end)} · ${routine.time}
+          ${routine.location ? " · " + escapeText(routine.location) : ""}</small>
+          <small>${routine.routineReminder ? "Rutin bildirimi · " + routine.routineReminder : "Rutin bildirimi kapalı"}</small>
+          </button>`;
+      }
+      function openRoutines() {
+        const today = midnight(new Date());
+        const active = [];
+        const upcoming = [];
+        for (const routine of routines) {
+          const offset = daysBetween(parseDate(routine.date), today);
+          if (offset < 0) upcoming.push(routine);
+          else if (offset < routine.days) active.push(routine);
+        }
+        showDialog(
+          "Devam eden rutinlerim",
+          "",
+          `<div class="sheet-list">
+          ${active.map((routine) => routineCard(routine, today)).join("") || '<p class="empty">Devam eden rutin yok.</p>'}</div>
+          ${
+            upcoming.length
+              ? `<h3 class="section-title">Başlayacak rutinler</h3><div class="sheet-list">
+            ${upcoming.map((routine) => routineCard(routine, today)).join("")}</div>`
+              : ""
+          }
+          <div class="actions"><button type="button" class="primary" data-action="new-routine">Rutin Oluştur</button></div>`,
+        );
+      }
+      function locationField(location) {
+        return `<label>Yer<input name="location" maxlength="160" value="${escapeText(location)}"></label>`;
+      }
+      function openRoutineEdit(existing) {
+        const routine = existing ?? {
+          title: "",
+          date: formatDate(selected),
+          days: 7,
+          time: "09:00",
+          minutes: 30,
+          tone: "mint",
+          routineReminder: "",
+          location: "",
+          note: "",
+        };
+        showDialog(
+          existing ? "Rutini düzenle" : "Rutin Oluştur",
+          "Başlangıç günü dahil, seçilen gün sayısı kadar her gün tekrarlanır.",
+          `<form class="fields" data-form="routine" data-id="${existing?.id ?? ""}">
+          <label>Ad<input name="title" maxlength="80" required value="${escapeText(routine.title)}"></label>
+          ${locationField(routine.location)}
+          <div class="field-pair"><label>Başlangıç tarihi<input type="date" name="date" value="${routine.date}" required></label>
+          <label>Gün sayısı<input type="number" name="days" min="1" step="1" value="${routine.days}" required></label></div>
+          ${clockFields(routine, false)}
+          <label>Rutin bildirimi (Android)<input type="time" name="routineReminder" value="${routine.routineReminder}"></label>
+          <p class="note">Her tekrar için seçtiğin saatte bildirim ayarlanır. Boş bırakırsan bildirim kapalıdır.</p>
+          <label>Not<textarea name="note" rows="2" maxlength="500">${escapeText(routine.note)}</textarea></label>
+          <div class="actions">${existing ? `<button type="button" class="danger" data-confirm-routine="${routine.id}">Rutini sil</button>` : ""}
+          <button type="submit" class="primary">Kaydet</button></div></form>`,
         );
       }
       function colorOptions(tone) {
@@ -1271,10 +1558,10 @@
         return `<label>Başlangıç hatırlatması<select name="reminder">${choices.map(([value, name]) => `<option value="${value}" ${record.reminder === value ? "selected" : ""}>${name}</option>`).join("")}</select></label>
     <label class="check"><input name="atEnd" type="checkbox" ${record.atEnd ? "checked" : ""}> Bitişte bildir</label>`;
       }
-      function clockFields(info) {
+      function clockFields(info, showReminders = true) {
         return `<div class="field-pair"><label>Başlangıç saati<input type="time" name="time" required value="${info.time}"></label>
     <label>Süre (dakika)<input type="number" name="minutes" min="1" max="43200" required value="${info.minutes}"></label></div>
-    <label>Renk<select name="tone">${colorOptions(info.tone)}</select></label>${reminders(info)}`;
+    <label>Renk<select name="tone">${colorOptions(info.tone)}</select></label>${showReminders ? reminders(info) : ""}`;
       }
       function openTypeEdit(existing) {
         const type = existing ?? { title: "", time: "09:00", minutes: 60, tone: "mint", reminder: "", atEnd: false };
@@ -1282,7 +1569,7 @@
           existing ? "Etkinlik tipini düzenle" : "Yeni etkinlik tipi",
           "",
           `<form class="fields" data-form="type" data-id="${existing?.id ?? ""}">
-    <label>Tip adı<input name="title" maxlength="80" required value="${escapeText(type.title)}"></label>${clockFields(type)}
+    <label>Tip adı<input name="title" maxlength="80" required value="${escapeText(type.title)}"></label>${locationField(type.location)}${clockFields(type)}
     <div class="actions">${existing ? `<button type="button" class="danger" data-delete-type="${type.id}">Tipi sil</button>` : ""}
     <button type="submit" class="primary">Kaydet</button></div></form>`,
         );
@@ -1309,7 +1596,7 @@
     <label>Tarih<input name="date" type="date" value="${date}" required></label>
     ${
       kind === "event"
-        ? clockFields(info)
+        ? locationField(record.location) + clockFields(info)
         : `<label class="check"><input name="repeat" type="checkbox" ${record.repeat ? "checked" : ""}> Her yıl tekrarla</label>
       ${kind === "important" ? `<label>Hatırlatma saati<input name="remindTime" type="time" value="${escapeText(record.remindTime ?? "")}"></label>` : ""}`
     }
@@ -1333,12 +1620,12 @@
           "JSON yedeği",
           "",
           `<div class="sheet-list">
-    ${sheetRow("Örnek yedeği indir", "Önizlemedeki etkinlikler ve tipler", 'data-action="export"', "mint", "⇩")}</div>
+    ${sheetRow("Örnek yedeği indir", "Önizlemedeki etkinlikler, tipler ve rutinler", 'data-action="export"', "mint", "⇩")}</div>
     <p class="note">Bu dosya tasarım önizlemesinin örnek verilerini içerir.</p>`,
         );
       }
       function exportDemo() {
-        const data = { preview: true, exportedAt: new Date().toISOString(), types, records };
+        const data = { preview: true, exportedAt: new Date().toISOString(), types, records, routines };
         const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
         const anchor = document.createElement("a");
         anchor.href = url;
@@ -1351,6 +1638,7 @@
           time: data.get("time"),
           minutes: Number(data.get("minutes")),
           tone: data.get("tone"),
+          location: String(data.get("location") ?? "").trim(),
           reminder: data.get("reminder"),
           atEnd: data.has("atEnd"),
         };
@@ -1372,11 +1660,41 @@
           const index = types.findIndex((item) => item.id === type.id);
           if (index < 0) types.push(type);
           else types[index] = type;
+          persist();
           openTypes();
           announce("Etkinlik tipi kaydedildi.");
           return;
         }
         const date = parseDate(data.get("date"));
+        if (form.dataset.form === "routine") {
+          const days = Number(data.get("days"));
+          if (!Number.isSafeInteger(days) || !Number.isFinite(addDays(date, days - 1).getTime())) {
+            form.elements.days.setCustomValidity("Geçerli bir gün sayısı gir.");
+            form.elements.days.reportValidity();
+            return;
+          }
+          const { time, minutes, tone, location } = clockValues(data);
+          const routine = {
+            id: existingId || id(),
+            title,
+            date: formatDate(date),
+            days,
+            time,
+            minutes,
+            tone,
+            location,
+            routineReminder: data.get("routineReminder"),
+            note: data.get("note"),
+          };
+          const index = routines.findIndex((item) => item.id === routine.id);
+          if (index < 0) routines.push(routine);
+          else routines[index] = routine;
+          persist();
+          dialog.close();
+          selectDay(date);
+          announce("Rutin kaydedildi.");
+          return;
+        }
         const kind = form.dataset.kind;
         const record =
           kind === "event"
@@ -1388,25 +1706,48 @@
         const index = records.findIndex((item) => item.id === record.id);
         if (index < 0) records.push(record);
         else records[index] = record;
+        persist();
         dialog.close();
         selectDay(date);
         announce("Kayıt kaydedildi.");
       }
       document.addEventListener("submit", saveForm);
       document.addEventListener("input", (event) => {
-        if (event.target.matches('input[name="title"]')) event.target.setCustomValidity("");
+        if (event.target.matches('input[name="title"], input[name="days"]')) event.target.setCustomValidity("");
       });
       document.addEventListener("click", (event) => {
-        const button = event.target.closest("button");
+        const button = event.target.closest("button") ?? event.target.closest(".cell")?.querySelector(".day-select");
         if (!button) return;
-        const { action, date, record, context, filter, preset, type, deleteType, deleteRecord } = button.dataset;
-        if (date) selectDay(parseDate(date), true);
+        const {
+          action,
+          date,
+          context,
+          viewMode,
+          record,
+          routine,
+          filter,
+          preset,
+          type,
+          deleteType,
+          deleteRecord,
+          confirmRoutine,
+          deleteRoutine,
+        } = button.dataset;
+        if (viewMode) chooseView(viewMode);
+        if (date) {
+          selected = parseDate(date);
+          chooseView("day", true);
+        }
         if (record) {
           const item = records.find((current) => current.id === record);
           if (item) {
             selectDay(parseDate(context));
             openRecordEdit(item.kind, item);
           }
+        }
+        if (routine) {
+          const item = routines.find((current) => current.id === routine);
+          if (item) openRoutineEdit(item);
         }
         if (filter) {
           if (hiddenKinds.has(filter)) hiddenKinds.delete(filter);
@@ -1418,6 +1759,7 @@
           const item = types.find((current) => current.id === preset);
           if (item) {
             records.push(timed(selected, item));
+            persist();
             hiddenKinds.delete("event");
             document.querySelector('[data-filter="event"]').setAttribute("aria-pressed", "true");
             dialog.close();
@@ -1429,28 +1771,49 @@
         if (deleteType) {
           const index = types.findIndex((item) => item.id === deleteType);
           if (index >= 0) types.splice(index, 1);
+          persist();
           openTypes();
           announce("Etkinlik tipi silindi.");
         }
         if (deleteRecord) {
           const index = records.findIndex((item) => item.id === deleteRecord);
           if (index >= 0) records.splice(index, 1);
+          persist();
           dialog.close();
           render();
           announce("Kayıt silindi.");
         }
+        if (confirmRoutine) {
+          const item = routines.find((current) => current.id === confirmRoutine);
+          if (item)
+            showDialog(
+              "Rutini sil",
+              item.title,
+              `<p>Bu rutinin takvimdeki tüm tekrarları silinecek.</p>
+            <div class="actions"><button type="button" class="control" data-routine="${item.id}">Vazgeç</button>
+              <button type="button" class="danger" data-delete-routine="${item.id}">Tüm tekrarları sil</button></div>`,
+            );
+        }
+        if (deleteRoutine) {
+          const index = routines.findIndex((item) => item.id === deleteRoutine);
+          if (index >= 0) routines.splice(index, 1);
+          persist();
+          render();
+          openRoutines();
+          announce("Rutin silindi.");
+        }
         switch (action) {
           case "calendar":
-            window.scrollTo(0, 0);
+            chooseView("month");
             break;
           case "today":
             selectDay(midnight(new Date()));
             break;
           case "prev":
-            navigateMonth(-1);
+            navigate(-1);
             break;
           case "next":
-            navigateMonth(1);
+            navigate(1);
             break;
           case "add":
             openAddMenu();
@@ -1460,6 +1823,12 @@
             break;
           case "types":
             openTypes();
+            break;
+          case "routines":
+            openRoutines();
+            break;
+          case "new-routine":
+            openRoutineEdit();
             break;
           case "new-type":
             openTypeEdit();
@@ -1497,7 +1866,7 @@
       });
       render();
       setInterval(() => {
-        if (!dialog.open && !calendar.contains(document.activeElement) && !agenda.contains(document.activeElement))
+        if (!dialog.open && !calendar.contains(document.activeElement) && !schedule.contains(document.activeElement))
           render();
       }, 60000);
     </script>
