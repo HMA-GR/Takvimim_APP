@@ -1,0 +1,1505 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Takvimim — Tasarım önizlemesi</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #183332;
+        --muted: #57706a;
+        --line: #dee8e2;
+        --canvas: #f2f6f2;
+        --paper: #fff;
+        --green: #146856;
+        --light: #e1f2e8;
+        --rail: #122e2b;
+        --rail-text: #bed3ca;
+        --purple: #eae5fa;
+        --blue: #e1effb;
+        --peach: #fbe9de;
+        --mint: #dcf1e6;
+        --shadow: 0 10px 30px #163c2610;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          15px/1.45 "Open Sans",
+          system-ui,
+          sans-serif;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        color: inherit;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid #218771;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        cursor: default;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .shell {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: 218px minmax(0, 1fr);
+      }
+      .rail {
+        background: var(--rail);
+        color: #f6fcf8;
+        padding: 33px 18px 21px;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 8px 34px;
+        font-size: 23px;
+        font-weight: 750;
+        letter-spacing: -0.7px;
+      }
+      .brand-icon {
+        display: grid;
+        place-items: center;
+        width: 39px;
+        height: 39px;
+        border-radius: 13px;
+        background: #b6e6c8;
+        color: #20483b;
+        font-size: 24px;
+        line-height: 1;
+      }
+      .nav {
+        display: grid;
+        gap: 5px;
+      }
+      .nav button,
+      .filters button {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 11px;
+        padding: 11px 12px;
+        border: 0;
+        background: transparent;
+        border-radius: 10px;
+        color: var(--rail-text);
+        width: 100%;
+        font-weight: 620;
+      }
+      .nav button:hover,
+      .filters button:hover {
+        background: #ffffff12;
+        color: white;
+      }
+      .nav button.active {
+        color: white;
+        background: #285246;
+      }
+      .nav-icon {
+        display: inline-grid;
+        place-items: center;
+        width: 20px;
+        flex: 0 0 20px;
+        font-size: 19px;
+        line-height: 1;
+      }
+      .filters {
+        margin-top: 32px;
+        border-top: 1px solid #ffffff24;
+        padding-top: 23px;
+      }
+      .filters h2 {
+        color: #b5cfc3;
+        padding: 0 12px 7px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .filters button {
+        font-size: 13px;
+        padding: 8px 12px;
+      }
+      .filter-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--dot);
+        flex: none;
+      }
+      .filters button[aria-pressed="false"] {
+        opacity: 0.65;
+      }
+      .filters button[aria-pressed="false"] .filter-dot {
+        background: transparent;
+        border: 1px solid var(--dot);
+      }
+      .rail-footer {
+        margin-top: auto;
+        padding: 28px 8px 0;
+        color: #a9c6ba;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .rail-footer span {
+        color: #a3e1bc;
+      }
+      main {
+        padding: 31px clamp(18px, 3vw, 47px) 25px;
+        min-width: 0;
+        max-width: 1800px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 26px;
+      }
+      h1 {
+        font-size: clamp(32px, 3.45vw, 51px);
+        font-weight: 730;
+        letter-spacing: -2.2px;
+        line-height: 1.12;
+        margin-top: 3px;
+      }
+      .top-controls,
+      .month-nav {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .month-nav {
+        gap: 3px;
+        padding: 3px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 11px;
+      }
+      .control,
+      .primary,
+      .icon,
+      .text-button,
+      .danger {
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: white;
+        padding: 9px 13px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .control:hover,
+      .icon:hover,
+      .text-button:hover {
+        background: #edf5ef;
+      }
+      .icon {
+        min-width: 34px;
+        padding: 3px 8px;
+        font-size: 24px;
+        font-weight: 500;
+        line-height: 1.15;
+        border: 0;
+      }
+      .primary {
+        background: var(--green);
+        border-color: var(--green);
+        color: white;
+        padding: 10px 15px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      .primary:hover {
+        background: #0e5848;
+      }
+      .text-button {
+        border: 0;
+        background: transparent;
+        color: var(--green);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(246px, 276px);
+        gap: 18px;
+        align-items: start;
+      }
+      .calendar,
+      .agenda {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--paper);
+        overflow: hidden;
+        box-shadow: var(--shadow);
+      }
+      .calendar {
+        min-width: 0;
+      }
+      .weekday-row,
+      .calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+      .weekday-row {
+        background: #f8fbf8;
+        border-bottom: 1px solid var(--line);
+      }
+      .weekday {
+        padding: 11px 9px;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 720;
+        color: var(--muted);
+      }
+      .cell {
+        min-width: 0;
+        min-height: clamp(76px, 11.1vh, 111px);
+        padding: 5px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        border: 0;
+        border-right: 1px solid #e8eee9;
+        border-bottom: 1px solid #e8eee9;
+        background: #fff;
+        position: relative;
+      }
+      .cell:nth-child(7n) {
+        border-right: 0;
+      }
+      .cell:nth-last-child(-n + 7) {
+        border-bottom: 0;
+      }
+      .cell.weekend {
+        background: #fafcf9;
+      }
+      .cell.past {
+        background: #f5f8f5;
+      }
+      .cell.outside {
+        background: #f7faf7;
+      }
+      .cell:hover {
+        background: #eaf5ec;
+      }
+      .cell.selected {
+        background: #eaf6ed;
+        box-shadow: inset 0 0 0 1.5px #8cc7a5;
+        z-index: 1;
+      }
+      .day-select {
+        border: 0;
+        background: transparent;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        border-radius: 0;
+        text-align: left;
+        padding: 6px;
+        display: flex;
+        align-items: start;
+      }
+      .day-select:focus-visible {
+        outline-offset: -3px;
+      }
+      .date-number {
+        display: grid;
+        place-items: center;
+        min-width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 750;
+      }
+      .past .date-number,
+      .outside .date-number {
+        color: #6f8279;
+      }
+      .today .date-number {
+        background: var(--green);
+        color: #fff;
+      }
+      .cell-items {
+        margin-top: 33px;
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+      }
+      .entry {
+        color: var(--tone-ink);
+        background: var(--tone-bg);
+        border: 0;
+        border-left: 3px solid var(--tone-dot);
+        text-align: left;
+        border-radius: 4px;
+        min-width: 0;
+        padding: 3px 4px;
+        font-size: 11px;
+        font-weight: 750;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        position: relative;
+      }
+      .entry:hover {
+        filter: brightness(0.94);
+      }
+      .entry.done,
+      .past .entry {
+        --tone-bg: #e8eee9;
+        --tone-ink: #596e64;
+        --tone-dot: #a2b3ab;
+      }
+      .entry.more {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 1px 5px;
+        font-size: 10px;
+      }
+      [data-tone="mint"] {
+        --tone-bg: var(--mint);
+        --tone-ink: #1c5844;
+        --tone-dot: #45976d;
+      }
+      [data-tone="purple"] {
+        --tone-bg: var(--purple);
+        --tone-ink: #503582;
+        --tone-dot: #9673d2;
+      }
+      [data-tone="blue"] {
+        --tone-bg: var(--blue);
+        --tone-ink: #24527b;
+        --tone-dot: #619bce;
+      }
+      [data-tone="peach"] {
+        --tone-bg: var(--peach);
+        --tone-ink: #854626;
+        --tone-dot: #d7875d;
+      }
+      [data-tone="sun"] {
+        --tone-bg: #fcf1ce;
+        --tone-ink: #70520c;
+        --tone-dot: #cea542;
+      }
+      .agenda {
+        padding: 18px;
+        min-height: 220px;
+      }
+      .agenda-heading {
+        display: flex;
+        align-items: start;
+        justify-content: space-between;
+        gap: 7px;
+        margin-bottom: 17px;
+      }
+      .agenda-heading h2 {
+        font-size: 20px;
+        line-height: 1.24;
+        letter-spacing: -0.5px;
+      }
+      .agenda-heading p {
+        margin-top: 4px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .agenda-heading .icon {
+        background: var(--light);
+        color: var(--green);
+        border-radius: 9px;
+        font-size: 21px;
+      }
+      .agenda .group-label {
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 740;
+        margin: 16px 0 7px;
+      }
+      .agenda-list {
+        display: grid;
+        gap: 8px;
+      }
+      .record {
+        width: 100%;
+        display: flex;
+        align-items: start;
+        gap: 10px;
+        padding: 9px 8px;
+        border: 1px solid #e7eee8;
+        text-align: left;
+        background: #fff;
+        border-radius: 9px;
+        min-width: 0;
+      }
+      .record:hover {
+        background: #f5faf6;
+      }
+      .record.done {
+        background: #f7f9f7;
+        color: #5d7068;
+      }
+      .record-mark {
+        background: var(--tone-bg);
+        color: var(--tone-ink);
+        height: 29px;
+        width: 29px;
+        border-radius: 7px;
+        display: grid;
+        place-items: center;
+        font-size: 16px;
+        flex: none;
+      }
+      .record.done .record-mark {
+        background: #e8eee9;
+        color: #61766b;
+      }
+      .record strong,
+      .record small {
+        display: block;
+        overflow-wrap: anywhere;
+      }
+      .record strong {
+        font-size: 12px;
+      }
+      .record small {
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .record .arrow {
+        margin-left: auto;
+        color: #547068;
+      }
+      .time-line {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--green);
+        font-size: 10px;
+        font-weight: 750;
+        margin: 4px 0 1px;
+      }
+      .time-line::after {
+        content: "";
+        height: 1px;
+        background: #b7dbcb;
+        flex: 1;
+      }
+      .empty {
+        font-size: 13px;
+        color: var(--muted);
+        padding: 12px 0;
+      }
+      .caption {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 13px;
+      }
+      .caption i {
+        height: 9px;
+        width: 9px;
+        border-radius: 50%;
+        background: #a9b9b0;
+        flex: none;
+      }
+      .mobile-nav,
+      .mobile-brand {
+        display: none;
+      }
+      dialog {
+        width: min(480px, calc(100% - 28px));
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 19px;
+        background: white;
+        color: var(--ink);
+        box-shadow: 0 24px 80px #081e2550;
+        max-height: calc(100dvh - 30px);
+      }
+      dialog::backdrop {
+        background: #152e2b66;
+      }
+      .dialog-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        padding: 19px 20px 12px;
+        gap: 10px;
+      }
+      .dialog-head h2 {
+        font-size: 22px;
+        letter-spacing: -0.55px;
+      }
+      .dialog-head p {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 3px;
+      }
+      .dialog-body {
+        padding: 6px 20px 20px;
+      }
+      .sheet-list {
+        display: grid;
+        gap: 7px;
+      }
+      .sheet-row {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        text-align: left;
+        width: 100%;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: white;
+        padding: 9px;
+      }
+      .sheet-row:hover {
+        background: #f1f8f2;
+      }
+      .sheet-row span:last-child {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      .sheet-row strong,
+      .sheet-row small {
+        display: block;
+      }
+      .sheet-row small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .section-title {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 13px 0 6px;
+        font-weight: 750;
+      }
+      form.fields {
+        display: grid;
+        gap: 12px;
+      }
+      .fields label {
+        display: grid;
+        gap: 4px;
+        font-size: 12px;
+        font-weight: 700;
+        min-width: 0;
+      }
+      .fields input,
+      .fields select,
+      .fields textarea {
+        min-width: 0;
+        width: 100%;
+        border: 1px solid #cbdcd1;
+        border-radius: 9px;
+        background: #fbfdfb;
+        color: var(--ink);
+        padding: 8px 9px;
+        font-size: 14px;
+      }
+      .fields textarea {
+        resize: vertical;
+      }
+      .fields .check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .fields .check input {
+        width: auto;
+        accent-color: var(--green);
+      }
+      .field-pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+      }
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 4px;
+      }
+      .danger {
+        color: #9c3431;
+        margin-right: auto;
+      }
+      .danger:hover {
+        background: #fff2ef;
+      }
+      .note {
+        color: var(--muted);
+        font-size: 12px;
+        padding: 7px 0;
+      }
+      .error {
+        color: #9c3431;
+        font-size: 12px;
+        min-height: 0;
+      }
+      .toast {
+        position: fixed;
+        bottom: 20px;
+        right: 24px;
+        padding: 11px 16px;
+        border-radius: 11px;
+        background: var(--rail);
+        color: white;
+        font-size: 13px;
+        box-shadow: var(--shadow);
+        z-index: 5;
+      }
+      @media (max-width: 1180px) {
+        .shell {
+          grid-template-columns: 184px minmax(0, 1fr);
+        }
+        .rail {
+          padding-inline: 13px;
+        }
+        .layout {
+          grid-template-columns: minmax(0, 1fr) 235px;
+          gap: 13px;
+        }
+        main {
+          padding-inline: 22px;
+        }
+        .agenda {
+          padding: 13px;
+        }
+      }
+      @media (max-width: 1000px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .agenda {
+          min-height: 0;
+        }
+        .cell {
+          min-height: 83px;
+        }
+      }
+      @media (max-width: 680px) {
+        .shell {
+          display: block;
+        }
+        .rail {
+          display: none;
+        }
+        main {
+          padding: 14px 10px 83px;
+        }
+        .mobile-brand {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin: 2px 4px 17px;
+          font-weight: 760;
+          font-size: 17px;
+        }
+        .mobile-brand .brand-icon {
+          width: 29px;
+          height: 29px;
+          border-radius: 9px;
+          font-size: 18px;
+        }
+        .top {
+          margin: 0 3px 14px;
+          align-items: end;
+        }
+        h1 {
+          font-size: 27px;
+          letter-spacing: -1.15px;
+          margin: 0;
+        }
+        .top-controls {
+          gap: 4px;
+        }
+        .month-nav {
+          gap: 0;
+          padding: 2px;
+        }
+        .month-nav .icon {
+          min-width: 26px;
+          padding: 2px 5px;
+          font-size: 21px;
+        }
+        .control {
+          padding: 5px 8px;
+          font-size: 12px;
+        }
+        .top-controls .primary {
+          display: none;
+        }
+        .layout {
+          gap: 10px;
+        }
+        .calendar,
+        .agenda {
+          border-radius: 12px;
+        }
+        .weekday {
+          padding: 8px 1px;
+          font-size: 10px;
+        }
+        .cell {
+          min-height: 65px;
+          padding: 2px;
+          gap: 1px;
+        }
+        .day-select {
+          padding: 3px;
+        }
+        .date-number {
+          min-width: 21px;
+          height: 21px;
+          font-size: 11px;
+          border-radius: 6px;
+        }
+        .cell-items {
+          margin-top: 26px;
+          gap: 2px;
+        }
+        .entry {
+          padding: 1px 2px;
+          font-size: 8px;
+          border-left-width: 2px;
+          border-radius: 3px;
+        }
+        .entry.more {
+          font-size: 8px;
+          padding: 0 2px;
+        }
+        .agenda {
+          padding: 13px;
+        }
+        .agenda-heading {
+          margin-bottom: 9px;
+        }
+        .agenda-heading h2 {
+          font-size: 17px;
+        }
+        .agenda .group-label {
+          margin-top: 8px;
+        }
+        .caption {
+          font-size: 11px;
+          margin-left: 3px;
+        }
+        .mobile-nav {
+          position: fixed;
+          z-index: 4;
+          bottom: 0;
+          left: 0;
+          right: 0;
+          display: flex;
+          justify-content: space-around;
+          align-items: center;
+          gap: 3px;
+          background: var(--rail);
+          color: white;
+          padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+          box-shadow: 0 -5px 20px #12392c17;
+        }
+        .mobile-nav button {
+          border: 0;
+          background: transparent;
+          color: #e9f9ed;
+          display: grid;
+          justify-items: center;
+          gap: 2px;
+          font-size: 10px;
+          padding: 4px;
+          min-width: 44px;
+          min-height: 42px;
+        }
+        .mobile-nav .nav-icon {
+          font-size: 19px;
+        }
+        .mobile-nav .mobile-add {
+          border-radius: 11px;
+          background: #b6e6c8;
+          color: var(--rail);
+          padding: 3px 14px;
+          font-weight: 750;
+        }
+        .toast {
+          bottom: 65px;
+          right: 10px;
+        }
+        dialog {
+          width: 100%;
+          max-width: 100%;
+          margin: auto 0 0;
+          border-radius: 18px 18px 0 0;
+          max-height: calc(100dvh - 20px);
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .cell,
+        .record,
+        .entry,
+        .nav button {
+          transition: background-color 0.14s ease;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="rail">
+        <div class="brand"><span aria-hidden="true" class="brand-icon">▦</span>Takvimim</div>
+        <nav class="nav" aria-label="Ana menü">
+          <button type="button" class="active" aria-current="page" data-action="calendar">
+            <span class="nav-icon" aria-hidden="true">▦</span> Takvim
+          </button>
+          <button type="button" data-action="types">
+            <span class="nav-icon" aria-hidden="true">▤</span> Etkinlik tipleri
+          </button>
+          <button type="button" data-action="sync">
+            <span class="nav-icon" aria-hidden="true">↔</span> Cihaz eşitleme
+          </button>
+          <button type="button" data-action="backup">
+            <span class="nav-icon" aria-hidden="true">⇩</span> JSON yedeği
+          </button>
+        </nav>
+        <section class="filters" aria-labelledby="filters-heading">
+          <h2 id="filters-heading">Görünür kayıtlar</h2>
+          <button type="button" data-filter="event" aria-pressed="true">
+            <i class="filter-dot" style="--dot: #83c5a4"></i>Etkinlikler
+          </button>
+          <button type="button" data-filter="holiday" aria-pressed="true">
+            <i class="filter-dot" style="--dot: #eab189"></i>Resmi tatil
+          </button>
+          <button type="button" data-filter="important" aria-pressed="true">
+            <i class="filter-dot" style="--dot: #dab665"></i>Önemli Gün
+          </button>
+        </section>
+        <div class="rail-footer"><span aria-hidden="true">●</span> Tasarım önizlemesi</div>
+      </aside>
+      <main>
+        <div class="mobile-brand"><span aria-hidden="true" class="brand-icon">▦</span>Takvimim</div>
+        <header class="top">
+          <h1 id="month"></h1>
+          <div class="top-controls">
+            <button type="button" class="control" data-action="today">Bugün</button>
+            <div class="month-nav">
+              <button type="button" class="icon" data-action="prev" aria-label="Önceki ay">‹</button>
+              <button type="button" class="icon" data-action="next" aria-label="Sonraki ay">›</button>
+            </div>
+            <button type="button" class="primary" data-action="add"><span aria-hidden="true">＋</span>Ekle</button>
+          </div>
+        </header>
+        <div class="layout">
+          <section class="calendar" aria-labelledby="month">
+            <div class="weekday-row" aria-hidden="true">
+              <div class="weekday">Pzt</div>
+              <div class="weekday">Sal</div>
+              <div class="weekday">Çar</div>
+              <div class="weekday">Per</div>
+              <div class="weekday">Cum</div>
+              <div class="weekday">Cmt</div>
+              <div class="weekday">Paz</div>
+            </div>
+            <div id="calendar" class="calendar-grid"></div>
+          </section>
+          <section class="agenda" id="agenda" aria-labelledby="agenda-title"></section>
+        </div>
+        <p class="caption"><i aria-hidden="true"></i> Geçmiş tarihler ve biten etkinlikler daha silik görünür.</p>
+      </main>
+    </div>
+    <nav class="mobile-nav" aria-label="Mobil menü">
+      <button type="button" data-action="calendar"><span class="nav-icon" aria-hidden="true">▦</span>Takvim</button>
+      <button type="button" data-action="types"><span class="nav-icon" aria-hidden="true">▤</span>Tipler</button>
+      <button type="button" class="mobile-add" data-action="add">
+        <span class="nav-icon" aria-hidden="true">＋</span>Ekle
+      </button>
+      <button type="button" data-action="sync"><span class="nav-icon" aria-hidden="true">↔</span>Eşitle</button>
+      <button type="button" data-action="backup"><span class="nav-icon" aria-hidden="true">⇩</span>Yedek</button>
+    </nav>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <div class="dialog-head">
+        <div>
+          <h2 id="dialog-title"></h2>
+          <p id="dialog-subtitle"></p>
+        </div>
+        <button type="button" class="icon" data-action="close" aria-label="Kapat">×</button>
+      </div>
+      <div class="dialog-body" id="dialog-body"></div>
+    </dialog>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script>
+      "use strict";
+      const monthLabel = document.querySelector("#month");
+      const calendar = document.querySelector("#calendar");
+      const agenda = document.querySelector("#agenda");
+      const dialog = document.querySelector("#dialog");
+      const dialogBody = document.querySelector("#dialog-body");
+      const toast = document.querySelector("#toast");
+
+      const labels = { event: "Etkinlik", holiday: "Resmi tatil", important: "Önemli Gün" };
+      const tones = { mint: "Yeşil", purple: "Mor", blue: "Mavi", peach: "Şeftali", sun: "Sarı" };
+      const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
+      const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long" });
+      const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
+      const hiddenKinds = new Set();
+
+      function midnight(date) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      }
+      function addDays(date, count) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
+      }
+      function formatDate(date) {
+        const format = (value) => String(value).padStart(2, "0");
+        return [date.getFullYear(), format(date.getMonth() + 1), format(date.getDate())].join("-");
+      }
+      function parseDate(date) {
+        const [year, month, day] = date.split("-").map(Number);
+        return new Date(year, month - 1, day);
+      }
+      function at(date, time) {
+        const [hour, minute] = time.split(":").map(Number);
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute);
+      }
+      function sameDay(first, second) {
+        return formatDate(first) === formatDate(second);
+      }
+      function escapeText(value) {
+        return String(value ?? "").replace(
+          /[&<>"']/g,
+          (char) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[char],
+        );
+      }
+      function duration(minutes) {
+        const hours = Math.floor(minutes / 60);
+        return [hours ? hours + " sa" : "", minutes % 60 ? (minutes % 60) + " dk" : ""].filter(Boolean).join(" ");
+      }
+
+      let counter = 0;
+      const id = () => String(++counter);
+      const types = [
+        { id: id(), title: "Ekip toplantısı", time: "10:00", minutes: 45, tone: "blue", reminder: "15", atEnd: false },
+        { id: id(), title: "Antrenman", time: "18:30", minutes: 60, tone: "mint", reminder: "30", atEnd: false },
+        { id: id(), title: "Nöbet", time: "09:30", minutes: 1440, tone: "purple", reminder: "60", atEnd: true },
+        { id: id(), title: "Ders", time: "16:00", minutes: 90, tone: "peach", reminder: "15", atEnd: false },
+      ];
+      let selected = midnight(new Date());
+      let month = new Date(selected.getFullYear(), selected.getMonth(), 1);
+      let toastTimer;
+
+      function timed(date, type, overrides = {}) {
+        const values = { ...type, ...overrides };
+        const start = values.start ?? at(date, values.time);
+        return {
+          id: id(),
+          kind: "event",
+          title: values.title,
+          tone: values.tone,
+          start,
+          end: new Date(start.getTime() + 60000 * values.minutes),
+          reminder: values.reminder,
+          atEnd: values.atEnd,
+          note: values.note ?? "",
+        };
+      }
+      function allDay(date, title, kind, repeat = false) {
+        return {
+          id: id(),
+          kind,
+          title,
+          date: formatDate(date),
+          repeat,
+          tone: kind === "holiday" ? "peach" : "sun",
+          note: "",
+        };
+      }
+      function makeDemo(today) {
+        const morning = at(today, "08:30");
+        const plan = [
+          [-14, 1],
+          [-11, 0],
+          [-9, 2],
+          [-7, 3],
+          [-4, 1],
+          [-2, 0],
+          [1, 3],
+          [2, 2],
+          [4, 1],
+          [6, 0],
+          [8, 3],
+          [10, 1],
+          [12, 0],
+          [14, 2],
+        ];
+        const completed = new Date(Math.max(today.getTime(), Math.min(morning.getTime(), Date.now() - 50 * 60000)));
+        const upcoming = new Date(Math.max(at(today, "18:30").getTime(), Date.now() + 75 * 60000));
+        return [
+          ...plan.map(([offset, type]) => timed(addDays(today, offset), types[type])),
+          timed(today, types[0], { start: completed, minutes: 30 }),
+          timed(today, types[1], { start: upcoming }),
+          allDay(today, "Atölye yıl dönümü", "important", true),
+          allDay(addDays(today, 5), "Aile buluşması", "important", true),
+        ];
+      }
+      const records = makeDemo(selected);
+
+      function entriesOn(date) {
+        const dateKey = formatDate(date);
+        const endOfDay = addDays(date, 1);
+        return records
+          .filter((record) => {
+            if (hiddenKinds.has(record.kind)) return false;
+            if (record.kind === "event") return record.start < endOfDay && record.end > date;
+            return record.repeat ? record.date.slice(5) === dateKey.slice(5) : record.date === dateKey;
+          })
+          .sort((first, second) => {
+            if (first.kind !== "event")
+              return second.kind === "event" ? -1 : first.title.localeCompare(second.title, "tr");
+            if (second.kind !== "event") return 1;
+            return first.start - second.start;
+          });
+      }
+      function isPast(record, date, now) {
+        if (record.kind === "event") return record.end <= now;
+        return date < midnight(now);
+      }
+      function recordIcon(record) {
+        if (record.kind === "holiday") return "⚑";
+        if (record.kind === "important") return "★";
+        return "◷";
+      }
+      function timeRange(record) {
+        if (sameDay(record.start, record.end))
+          return timeFormat.format(record.start) + "–" + timeFormat.format(record.end);
+        return (
+          shortDate.format(record.start) +
+          " " +
+          timeFormat.format(record.start) +
+          " → " +
+          shortDate.format(record.end) +
+          " " +
+          timeFormat.format(record.end)
+        );
+      }
+      function renderMonth(now) {
+        const firstDay = addDays(month, -((month.getDay() + 6) % 7));
+        const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+        const rows = Math.ceil((((month.getDay() + 6) % 7) + daysInMonth) / 7);
+        monthLabel.textContent = monthFormat.format(month);
+        calendar.innerHTML = Array.from({ length: rows * 7 }, (_, index) => {
+          const date = addDays(firstDay, index);
+          const dateKey = formatDate(date);
+          const today = sameDay(now, date);
+          const past = date < midnight(now);
+          const isSelected = sameDay(date, selected);
+          const items = entriesOn(date);
+          const classes = [
+            "cell",
+            index % 7 >= 5 && "weekend",
+            date.getMonth() !== month.getMonth() && "outside",
+            today && "today",
+            past && "past",
+            isSelected && "selected",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return `<div class="${classes}">
+      <button type="button" class="day-select" data-date="${dateKey}" aria-label="${dayFormat.format(date)}, ${items.length} kayıt" aria-pressed="${isSelected}" ${today ? 'aria-current="date"' : ""}><span class="date-number">${date.getDate()}</span></button>
+      <div class="cell-items">${items
+        .slice(0, 2)
+        .map(
+          (record) =>
+            `<button type="button" class="entry ${isPast(record, date, now) ? "done" : ""}" data-tone="${record.tone}" data-record="${record.id}" data-context="${dateKey}" aria-label="${escapeText(record.title)}, ${dayFormat.format(date)}" title="${escapeText(record.title)}">${record.kind === "event" ? (record.start < date ? "↪︎ " : "") : recordIcon(record) + " "}${escapeText(record.title)}</button>`,
+        )
+        .join("")}
+      ${items.length > 2 ? `<button type="button" class="entry more" data-date="${dateKey}" aria-label="${items.length - 2} kayıt daha">+${items.length - 2} daha</button>` : ""}</div>
+      </div>`;
+        }).join("");
+      }
+      function agendaRecord(record, now) {
+        const summary =
+          record.kind === "event" ? timeRange(record) : labels[record.kind] + (record.repeat ? " · Her yıl" : "");
+        return `<button type="button" class="record ${isPast(record, selected, now) ? "done" : ""}" data-tone="${record.tone}" data-record="${record.id}" data-context="${formatDate(selected)}">
+    <span class="record-mark" aria-hidden="true">${recordIcon(record)}</span><span><strong>${escapeText(record.title)}</strong><small>${summary}</small></span><span class="arrow" aria-hidden="true">›</span></button>`;
+      }
+      function renderAgenda(now) {
+        const today = sameDay(now, selected);
+        const items = entriesOn(selected);
+        const specials = items.filter((record) => record.kind !== "event");
+        const timedRecords = items.filter((record) => record.kind === "event");
+        const marker = `<div class="time-line">Şimdi ${timeFormat.format(now)}</div>`;
+        let markerShown = false;
+        const list = timedRecords
+          .map((record) => {
+            const showHere = today && !markerShown && record.start >= now;
+            if (showHere) markerShown = true;
+            return (showHere ? marker : "") + agendaRecord(record, now);
+          })
+          .join("");
+        agenda.innerHTML = `<div class="agenda-heading"><div><h2 id="agenda-title">${dayFormat.format(selected)}</h2><p>${today ? "Bugün · " : ""}${items.length} kayıt</p></div>
+    <button type="button" class="icon" data-action="add" aria-label="Seçili güne ekle">＋</button></div>
+    ${specials.length ? `<h3 class="group-label">Gün kayıtları</h3><div class="agenda-list">${specials.map((record) => agendaRecord(record, now)).join("")}</div>` : ""}
+    ${timedRecords.length ? `<h3 class="group-label">Etkinlikler</h3><div class="agenda-list">${list}${today && !markerShown ? marker : ""}</div>` : ""}
+    ${items.length ? "" : '<p class="empty">Bu gün için görünür kayıt yok.</p>'}`;
+      }
+      function render() {
+        const now = new Date();
+        renderMonth(now);
+        renderAgenda(now);
+      }
+      function selectDay(date, reveal = false) {
+        selected = date;
+        month = new Date(date.getFullYear(), date.getMonth(), 1);
+        render();
+        if (reveal && matchMedia("(max-width:680px)").matches) agenda.scrollIntoView({ block: "nearest" });
+      }
+      function navigateMonth(offset) {
+        const next = new Date(month.getFullYear(), month.getMonth() + offset, 1);
+        const now = new Date();
+        selectDay(
+          next.getFullYear() === now.getFullYear() && next.getMonth() === now.getMonth() ? midnight(now) : next,
+        );
+      }
+      function announce(message) {
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.hidden = false;
+        toastTimer = setTimeout(() => {
+          toast.hidden = true;
+        }, 3400);
+      }
+      function showDialog(title, subtitle, contents) {
+        document.querySelector("#dialog-title").textContent = title;
+        document.querySelector("#dialog-subtitle").textContent = subtitle;
+        dialogBody.innerHTML = contents;
+        if (!dialog.open) dialog.showModal();
+      }
+      function sheetRow(title, subtitle, action, tone, icon) {
+        return `<button type="button" class="sheet-row" ${action} data-tone="${tone}">
+    <span class="record-mark" aria-hidden="true">${icon}</span>
+    <span><strong>${escapeText(title)}</strong>${subtitle ? `<small>${escapeText(subtitle)}</small>` : ""}</span>
+    <span aria-hidden="true">›</span></button>`;
+      }
+      function openAddMenu() {
+        showDialog(
+          "Takvime ekle",
+          dayFormat.format(selected),
+          `<div class="sheet-list">
+    ${sheetRow("Etkinlik", "Yeni etkinlik veya kayıtlı tip", 'data-action="events"', "mint", "◷")}
+    ${sheetRow("Resmi tatil", "", 'data-action="holiday"', "peach", "⚑")}
+    ${sheetRow("Önemli Gün", "", 'data-action="important"', "sun", "★")}</div>`,
+        );
+      }
+      function openEventMenu() {
+        showDialog(
+          "Etkinlik ekle",
+          dayFormat.format(selected),
+          `<div class="sheet-list">
+    ${sheetRow("Yeni etkinlik", "Saat ve süreyi belirle", 'data-action="event"', "mint", "＋")}</div>
+    <h3 class="section-title">Kayıtlı etkinlik tipleri</h3><div class="sheet-list">
+    ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-preset="${type.id}"`, type.tone, "◷")).join("") || '<p class="note">Henüz kayıtlı tip yok.</p>'}</div>
+    <button type="button" class="text-button" data-action="types">Etkinlik tiplerini düzenle</button>`,
+        );
+      }
+      function openTypes() {
+        showDialog(
+          "Etkinlik tipleri",
+          "",
+          `<div class="sheet-list">
+    ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-type="${type.id}"`, type.tone, "◷")).join("")}
+    ${sheetRow("Yeni etkinlik tipi", "", 'data-action="new-type"', "mint", "＋")}</div>`,
+        );
+      }
+      function colorOptions(tone) {
+        return Object.entries(tones)
+          .map(([key, label]) => `<option value="${key}" ${key === tone ? "selected" : ""}>${label}</option>`)
+          .join("");
+      }
+      function reminders(record) {
+        const choices = [
+          ["", "Kapalı"],
+          ["0", "Başlangıçta"],
+          ["15", "15 dakika önce"],
+          ["30", "30 dakika önce"],
+          ["60", "1 saat önce"],
+        ];
+        return `<label>Başlangıç hatırlatması<select name="reminder">${choices.map(([value, name]) => `<option value="${value}" ${record.reminder === value ? "selected" : ""}>${name}</option>`).join("")}</select></label>
+    <label class="check"><input name="atEnd" type="checkbox" ${record.atEnd ? "checked" : ""}> Bitişte bildir</label>`;
+      }
+      function clockFields(info) {
+        return `<div class="field-pair"><label>Başlangıç saati<input type="time" name="time" required value="${info.time}"></label>
+    <label>Süre (dakika)<input type="number" name="minutes" min="1" max="43200" required value="${info.minutes}"></label></div>
+    <label>Renk<select name="tone">${colorOptions(info.tone)}</select></label>${reminders(info)}`;
+      }
+      function openTypeEdit(existing) {
+        const type = existing ?? { title: "", time: "09:00", minutes: 60, tone: "mint", reminder: "", atEnd: false };
+        showDialog(
+          existing ? "Etkinlik tipini düzenle" : "Yeni etkinlik tipi",
+          "",
+          `<form class="fields" data-form="type" data-id="${existing?.id ?? ""}">
+    <label>Tip adı<input name="title" maxlength="80" required value="${escapeText(type.title)}"></label>${clockFields(type)}
+    <div class="actions">${existing ? `<button type="button" class="danger" data-delete-type="${type.id}">Tipi sil</button>` : ""}
+    <button type="submit" class="primary">Kaydet</button></div></form>`,
+        );
+      }
+      function openRecordEdit(kind, existing) {
+        const record = existing ?? {
+          title: "",
+          kind,
+          tone: "mint",
+          time: "09:00",
+          minutes: 60,
+          reminder: "",
+          atEnd: false,
+        };
+        const date = existing?.start ? formatDate(existing.start) : (existing?.date ?? formatDate(selected));
+        const info = existing?.start
+          ? { ...existing, time: timeFormat.format(existing.start), minutes: (existing.end - existing.start) / 60000 }
+          : record;
+        showDialog(
+          existing ? record.title : labels[kind] + " ekle",
+          existing?.start ? timeRange(existing) : dayFormat.format(selected),
+          `<form class="fields" data-form="record" data-kind="${kind}" data-id="${existing?.id ?? ""}">
+    <label>Ad<input name="title" maxlength="80" value="${escapeText(record.title)}" required></label>
+    <label>Tarih<input name="date" type="date" value="${date}" required></label>
+    ${
+      kind === "event"
+        ? clockFields(info)
+        : `<label class="check"><input name="repeat" type="checkbox" ${record.repeat ? "checked" : ""}> Her yıl tekrarla</label>
+      ${kind === "important" ? `<label>Hatırlatma saati<input name="remindTime" type="time" value="${escapeText(record.remindTime ?? "")}"></label>` : ""}`
+    }
+    <label>Not<textarea name="note" rows="2" maxlength="500">${escapeText(record.note)}</textarea></label>
+    ${kind === "event" && existing ? '<button type="button" class="text-button" data-action="day-records">Bu tarihe ayrı gün kaydı ekle</button>' : ""}
+    <div class="actions">${existing ? `<button type="button" class="danger" data-delete-record="${existing.id}">Sil</button>` : ""}
+    <button type="submit" class="primary">Kaydet</button></div></form>`,
+        );
+      }
+      function showSync() {
+        showDialog(
+          "Cihaz eşitleme",
+          "Android ↔ Windows",
+          `<div class="sheet-list">
+    <div class="sheet-row"><span class="record-mark" data-tone="mint" aria-hidden="true">↔</span><span><strong>Henüz eşleştirilmiş cihaz yok</strong><small>İki uygulamayı aynı ağda açık tut.</small></span></div></div>
+    <p class="note">Tasarım önizlemesinde cihaz bağlantısı kurulmaz.</p>`,
+        );
+      }
+      function showBackup() {
+        showDialog(
+          "JSON yedeği",
+          "",
+          `<div class="sheet-list">
+    ${sheetRow("Örnek yedeği indir", "Önizlemedeki etkinlikler ve tipler", 'data-action="export"', "mint", "⇩")}</div>
+    <p class="note">Bu dosya tasarım önizlemesinin örnek verilerini içerir.</p>`,
+        );
+      }
+      function exportDemo() {
+        const data = { preview: true, exportedAt: new Date().toISOString(), types, records };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "takvimim-tasarim-ornegi.json";
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      function clockValues(data) {
+        return {
+          time: data.get("time"),
+          minutes: Number(data.get("minutes")),
+          tone: data.get("tone"),
+          reminder: data.get("reminder"),
+          atEnd: data.has("atEnd"),
+        };
+      }
+      function saveForm(event) {
+        const form = event.target;
+        if (!form.matches("[data-form]")) return;
+        event.preventDefault();
+        const data = new FormData(form);
+        const title = data.get("title").trim();
+        if (!title) {
+          form.elements.title.setCustomValidity("Bir ad gir.");
+          form.elements.title.reportValidity();
+          return;
+        }
+        const existingId = form.dataset.id;
+        if (form.dataset.form === "type") {
+          const type = { id: existingId || id(), title, ...clockValues(data) };
+          const index = types.findIndex((item) => item.id === type.id);
+          if (index < 0) types.push(type);
+          else types[index] = type;
+          openTypes();
+          announce("Etkinlik tipi kaydedildi.");
+          return;
+        }
+        const date = parseDate(data.get("date"));
+        const kind = form.dataset.kind;
+        const record =
+          kind === "event"
+            ? timed(date, { title, ...clockValues(data) })
+            : allDay(date, title, kind, data.has("repeat"));
+        record.note = data.get("note");
+        record.remindTime = data.get("remindTime") ?? "";
+        if (existingId) record.id = existingId;
+        const index = records.findIndex((item) => item.id === record.id);
+        if (index < 0) records.push(record);
+        else records[index] = record;
+        dialog.close();
+        selectDay(date);
+        announce("Kayıt kaydedildi.");
+      }
+      document.addEventListener("submit", saveForm);
+      document.addEventListener("input", (event) => {
+        if (event.target.matches('input[name="title"]')) event.target.setCustomValidity("");
+      });
+      document.addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        const { action, date, record, context, filter, preset, type, deleteType, deleteRecord } = button.dataset;
+        if (date) selectDay(parseDate(date), true);
+        if (record) {
+          const item = records.find((current) => current.id === record);
+          if (item) {
+            selectDay(parseDate(context));
+            openRecordEdit(item.kind, item);
+          }
+        }
+        if (filter) {
+          if (hiddenKinds.has(filter)) hiddenKinds.delete(filter);
+          else hiddenKinds.add(filter);
+          button.setAttribute("aria-pressed", String(!hiddenKinds.has(filter)));
+          render();
+        }
+        if (preset) {
+          const item = types.find((current) => current.id === preset);
+          if (item) {
+            records.push(timed(selected, item));
+            hiddenKinds.delete("event");
+            document.querySelector('[data-filter="event"]').setAttribute("aria-pressed", "true");
+            dialog.close();
+            render();
+            announce(item.title + " eklendi.");
+          }
+        }
+        if (type) openTypeEdit(types.find((item) => item.id === type));
+        if (deleteType) {
+          const index = types.findIndex((item) => item.id === deleteType);
+          if (index >= 0) types.splice(index, 1);
+          openTypes();
+          announce("Etkinlik tipi silindi.");
+        }
+        if (deleteRecord) {
+          const index = records.findIndex((item) => item.id === deleteRecord);
+          if (index >= 0) records.splice(index, 1);
+          dialog.close();
+          render();
+          announce("Kayıt silindi.");
+        }
+        switch (action) {
+          case "calendar":
+            window.scrollTo(0, 0);
+            break;
+          case "today":
+            selectDay(midnight(new Date()));
+            break;
+          case "prev":
+            navigateMonth(-1);
+            break;
+          case "next":
+            navigateMonth(1);
+            break;
+          case "add":
+            openAddMenu();
+            break;
+          case "events":
+            openEventMenu();
+            break;
+          case "types":
+            openTypes();
+            break;
+          case "new-type":
+            openTypeEdit();
+            break;
+          case "event":
+          case "holiday":
+          case "important":
+            openRecordEdit(action);
+            break;
+          case "day-records":
+            showDialog(
+              "Gün kaydı ekle",
+              dayFormat.format(selected),
+              `<div class="sheet-list">
+        ${sheetRow("Resmi tatil", "", 'data-action="holiday"', "peach", "⚑")}
+        ${sheetRow("Önemli Gün", "", 'data-action="important"', "sun", "★")}</div>`,
+            );
+            break;
+          case "sync":
+            showSync();
+            break;
+          case "backup":
+            showBackup();
+            break;
+          case "export":
+            exportDemo();
+            break;
+          case "close":
+            dialog.close();
+            break;
+        }
+      });
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+      render();
+      setInterval(() => {
+        if (!dialog.open && !calendar.contains(document.activeElement) && !agenda.contains(document.activeElement))
+          render();
+      }, 60000);
+    </script>
+  </body>
+</html>
