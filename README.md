@@ -4,12 +4,12 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.0.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.0.0)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.1.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.1.0)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.0.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimleri için Takvimim içindeki **Bildirimler** ekranını kullan. |
-| Windows x64 | `Takvimim-1.0.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.1.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimleri için Takvimim içindeki **Bildirimler** ekranını kullan. |
+| Windows x64 | `Takvimim-1.1.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 

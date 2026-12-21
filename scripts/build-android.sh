@@ -15,7 +15,9 @@ test -f "$platform"
 for executable in aapt2 d8 zipalign apksigner; do test -x "$build_tools/$executable"; done
 
 work="$root/build/android"
-output="$root/dist/Takvimim-1.0.0-android.apk"
+version="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$root/android/AndroidManifest.xml")"
+: "${version:?Set android:versionName in AndroidManifest.xml.}"
+output="$root/dist/Takvimim-$version-android.apk"
 mkdir -p "$work"/{assets/web,java,classes,dex} "$root/dist"
 cp "$root/tasarim/"{index.html,app.js,calendar-data.js,platform.js} "$work/assets/web/"
 cp -R "$root/tasarim/fonts" "$work/assets/web/"

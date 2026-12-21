@@ -500,12 +500,13 @@ function dayBlock(block, date, nextDate, now) {
     .filter(Boolean)
     .join(" · ");
   const status = continuation ? " · " + continuation : "";
-  const past = date < midnight(now) || isPast(record, date, now);
+  const visibleEndAt = Math.min(record.end, nextDate);
+  const past = visibleEndAt <= now;
   return `<button type="button"
     class="timeline-event ${past ? "done" : ""} ${end - start < shortBlockMinutes ? "compact" : ""}
       ${end - start < 44 ? "single-line" : ""}
       ${continuesIn ? "from-previous" : ""} ${continuesOut ? "to-next" : ""}"
-    data-tone="${record.tone}" ${recordTarget(record)} data-context="${formatDate(date)}"
+    data-tone="${record.tone}" ${recordTarget(record)} data-context="${formatDate(date)}" data-end-at="${visibleEndAt}"
     style="--start: ${start}; --duration: ${end - start}; --column-left: ${(column / columns) * 100}%; --column-width: ${100 / columns}%"
     aria-label="${title}, ${timeRange(record)}${status}" title="${title} · ${timeRange(record)}${status}">
     <span class="timeline-card-text">
@@ -569,65 +570,44 @@ function renderWeek(now) {
   const first = startOfWeek(selected);
   const dates = Array.from({ length: 7 }, (_, index) => addDays(first, index));
   const columns = dates.map((date) => {
-    const entries = entriesOn(date);
-    const timed = new Map();
-    const continuations = [];
-    for (const record of entries.filter((item) => item.kind === "event")) {
-      if (record.start < date) {
-        continuations.push(record);
+    const timed = Array.from({ length: 24 }, () => []);
+    const specialDays = [];
+    for (const record of entriesOn(date)) {
+      if (record.kind !== "event") {
+        specialDays.push(record);
         continue;
       }
-      const hour = record.start.getHours();
-      if (!timed.has(hour)) timed.set(hour, []);
-      timed.get(hour).push(record);
+      const hour = record.start < date ? 0 : record.start.getHours();
+      timed[hour].push(record);
     }
-    return { date, timed, continuations, specials: entries.filter((item) => item.kind !== "event") };
+    return { date, timed, specialDays };
   });
   const today = midnight(now);
   const hour = now.getHours();
-  const occupiedHours = columns.flatMap((column) => [...column.timed.keys()]);
-  if (dates.some((date) => sameDay(date, today))) occupiedHours.push(hour);
-  const firstHour = Math.min(8, ...occupiedHours);
-  const lastHour = Math.max(20, ...occupiedHours);
   schedule.dataset.view = "week";
   schedule.style.setProperty("--days", String(dates.length));
   periodTitle.textContent =
     shortDate.format(first) + " – " + shortDate.format(dates.at(-1)) + " " + dates.at(-1).getFullYear();
   const datesHeader = `<div class="schedule-row schedule-header">
     <span class="schedule-label">Saat</span>
-    ${dates
+    ${columns
       .map(
-        (date) => `<button type="button" class="schedule-date ${date < today ? "past" : ""}"
+        ({ date, specialDays }) => `<div class="schedule-heading ${date < today ? "past" : ""}">
+      <button type="button" class="schedule-date ${date < today ? "past" : ""}"
       data-date="${formatDate(date)}" aria-label="${dayFormat.format(date)}"
-      ${sameDay(date, today) ? 'aria-current="date"' : ""}>${weekdayFormat.format(date)} ${date.getDate()}</button>`,
+      ${sameDay(date, today) ? 'aria-current="date"' : ""}>${weekdayFormat.format(date)} ${date.getDate()}</button>
+      ${specialDays.map((record) => scheduleRecord(record, date, now)).join("")}</div>`,
       )
       .join("")}
     </div>`;
-  const extraRows = [
-    ["specials", "Tüm gün"],
-    ["continuations", "Devam eden"],
-  ]
-    .map(([key, label]) => {
-      if (!columns.some((column) => column[key].length)) return "";
-      return `<div class="schedule-row">
-      <span class="schedule-label">${label}</span>
-      ${columns
-        .map(
-          (column) => `<div class="schedule-slot ${column.date < today ? "past" : ""}">
-        ${column[key].map((record) => scheduleRecord(record, column.date, now)).join("")}</div>`,
-        )
-        .join("")}</div>`;
-    })
-    .join("");
-  const hourRows = Array.from({ length: lastHour - firstHour + 1 }, (_, index) => {
-    const rowHour = firstHour + index;
+  const hourRows = Array.from({ length: 24 }, (_, rowHour) => {
     const label = String(rowHour).padStart(2, "0") + ":00";
     return `<div class="schedule-row"><span class="schedule-label">${label}</span>
       ${columns
         .map(({ date, timed }) => {
           const isToday = sameDay(date, today);
           const past = date < today || (isToday && rowHour < hour);
-          const records = timed.get(rowHour) ?? [];
+          const records = timed[rowHour];
           let content = records.map((record) => scheduleRecord(record, date, now)).join("");
           if (isToday && rowHour === hour) {
             const marker = `<div class="schedule-marker">Şimdi ${timeFormat.format(now)}</div>`;
@@ -646,7 +626,7 @@ function renderWeek(now) {
         })
         .join("")}</div>`;
   }).join("");
-  schedule.innerHTML = datesHeader + extraRows + hourRows;
+  schedule.innerHTML = datesHeader + hourRows + '<div class="schedule-row schedule-end"><time class="schedule-label">23:59</time></div>';
 }
 function render() {
   const now = new Date();
@@ -1316,10 +1296,20 @@ start().catch((error) => {
     '<button type="button" class="primary" data-action="reload">Tekrar dene</button>',
   );
 });
-setInterval(() => {
-  if (!dialog.open && !calendar.contains(document.activeElement) && !schedule.contains(document.activeElement))
+function refreshCalendarTime() {
+  if (!dialog.open && !calendar.contains(document.activeElement) && !schedule.contains(document.activeElement)) {
     render();
-}, 60000);
+  } else if (view === "day") {
+    const now = Date.now();
+    for (const event of schedule.querySelectorAll("[data-end-at]")) {
+      event.classList.toggle("done", Number(event.dataset.endAt) <= now);
+    }
+  }
+}
+setInterval(refreshCalendarTime, minuteMs);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshCalendarTime();
+});
 
 window.takvimBack = () => {
   if (dialog.open) {
@@ -1334,6 +1324,7 @@ window.takvimBack = () => {
 };
 
 window.takvimResume = () => {
+  refreshCalendarTime();
   if (dialog.open && document.querySelector("#dialog-title").textContent === "Bildirimler") {
     showNotifications().catch(notifyFailure);
   }

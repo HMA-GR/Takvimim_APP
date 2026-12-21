@@ -513,12 +513,17 @@
       }
       .entry.done,
       .past .entry,
-      .timeline-event.done,
       .record.done {
         --tone-bg: #eceff2;
         --tone-ink: #505b6b;
         --tone-dot: #7b889a;
         --tone-edge: #aeb7c4;
+      }
+      .timeline-event.done {
+        --tone-bg: #f2f3f5;
+        --tone-ink: #5e6775;
+        --tone-dot: #9ca6b4;
+        --tone-edge: #c3c9d1;
       }
       .timeline-all-day {
         display: grid;
@@ -783,6 +788,16 @@
       .schedule-header {
         background: var(--header);
       }
+      .schedule-heading {
+        min-width: 0;
+        border-left: 1px solid #dce0e7;
+      }
+      .schedule-heading.past {
+        background: #f2f3f5;
+      }
+      .schedule-end .schedule-label {
+        padding-block: 4px;
+      }
       .schedule-label {
         color: var(--muted);
         font-size: 12px;
@@ -791,8 +806,8 @@
         text-align: center;
       }
       .schedule-date {
+        width: 100%;
         border: 0;
-        border-left: 1px solid #dce0e7;
         color: var(--ink);
         background: transparent;
         padding: 8px 2px;
