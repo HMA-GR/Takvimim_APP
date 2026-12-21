@@ -10,7 +10,8 @@ const Data = window.CalendarData;
 const Platform = window.TakvimPlatform;
 const isPreview = Platform.kind === "preview";
 const previewParams = isPreview ? new URLSearchParams(location.search) : null;
-const showcase = previewParams?.get("ornek") === "1";
+const previewView = isPreview ? document.documentElement.dataset.previewView : null;
+const showcase = Boolean(previewView || previewParams?.get("ornek") === "1");
 const storageStatus = document.querySelector("#storage-status");
 let stored;
 let working;
@@ -83,7 +84,7 @@ const types = isPreview
     ]
   : [];
 let selected = addDays(midnight(new Date()), showcase ? 1 : 0);
-let view = showcase && previewParams.get("gorunum") === "gun" ? "day" : "month";
+let view = previewView === "day" || (showcase && previewParams.get("gorunum") === "gun") ? "day" : "month";
 let toastTimer;
 
 function timed(date, type, overrides = {}) {
@@ -172,7 +173,7 @@ const routines = isPreview
       },
     ]
   : [];
-const storageKey = showcase ? "takvimim-tasarim-zaman-cizelgesi" : "takvimim-tasarim-v2";
+const storageKey = "takvimim-tasarim-v2";
 
 function putLists(calendar) {
   types.splice(0, types.length, ...Data.values(calendar, "types"));
@@ -251,6 +252,7 @@ async function commitNative(candidate) {
 
 function persist() {
   if (isPreview) {
+    if (showcase) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify({ types, records, routines, counter }));
     } catch {
@@ -278,6 +280,10 @@ function persist() {
 }
 
 async function start() {
+  if (showcase) {
+    render();
+    return;
+  }
   if (isPreview) {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
