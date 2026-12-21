@@ -85,6 +85,7 @@ const types = isPreview
   : [];
 let selected = addDays(midnight(new Date()), showcase ? 1 : 0);
 let view = previewView === "day" || (showcase && previewParams.get("gorunum") === "gun") ? "day" : "month";
+if (previewView === "week") view = "week";
 let toastTimer;
 
 function timed(date, type, overrides = {}) {
@@ -461,7 +462,12 @@ const minuteMs = 60000;
 const minuteSize = 1.2;
 const shortBlockMinutes = 20;
 
-function layoutDay(records, day, nextDay) {
+function weekMinute(timestamp) {
+  const time = new Date(timestamp);
+  return time.getHours() * 60 + time.getMinutes() + time.getSeconds() / 60 + time.getMilliseconds() / minuteMs;
+}
+
+function layoutDay(records, day, nextDay, minuteAt = (timestamp) => (timestamp - day) / minuteMs) {
   const blocks = [];
   let lanes = [];
   let group = [];
@@ -473,9 +479,16 @@ function layoutDay(records, day, nextDay) {
     lanes = [];
   }
 
-  for (const record of records) {
-    const start = (Math.max(record.start, day) - day) / minuteMs;
-    const end = (Math.min(record.end, nextDay) - day) / minuteMs;
+  const lastMinute = minuteAt(nextDay.getTime());
+  const intervals = records.map((record) => {
+    const startAt = Math.max(record.start, day);
+    const endAt = Math.min(record.end, nextDay);
+    const start = minuteAt(startAt);
+    const end = minuteAt(endAt);
+    // Keep an event visible if its clock time repeats when daylight saving time ends.
+    return { record, start, end: end > start ? end : Math.min(lastMinute, start + (endAt - startAt) / minuteMs) };
+  }).sort((first, second) => first.start - second.start);
+  for (const { record, start, end } of intervals) {
     // Reserve room for the clickable label of a very short event without enlarging its colored interval.
     const labelEnd = Math.max(end, start + shortBlockMinutes);
     if (start >= groupEnd) finishGroup();
@@ -489,7 +502,7 @@ function layoutDay(records, day, nextDay) {
   return blocks;
 }
 
-function dayBlock(block, date, nextDate, now) {
+function timelineBlock(block, date, nextDate, now) {
   const { record, start, end, column, columns } = block;
   const title = escapeText(record.title);
   const continuesIn = record.start < date;
@@ -534,13 +547,6 @@ function renderDay(now) {
   const nowMinute = (now - date) / minuteMs;
   const today = nowMinute >= 0 && nowMinute < dayMinutes;
   const elapsed = Math.min(dayMinutes, Math.max(0, nowMinute));
-  const ticks = [];
-  for (let minute = 0; minute < dayMinutes; minute += 30) {
-    const major = minute % 60 === 0;
-    ticks.push(`<div class="timeline-tick ${major ? "major" : ""}" style="--at: ${minute}">
-      ${major ? `<time>${timeFormat.format(new Date(date.getTime() + minute * minuteMs))}</time>` : ""}
-    </div>`);
-  }
   schedule.dataset.view = "day";
   periodTitle.textContent = dayFormat.format(date);
   schedule.innerHTML = `
@@ -554,10 +560,8 @@ function renderDay(now) {
     <div class="timeline-scroll" data-date="${dateKey}" tabindex="0" role="region" aria-label="Saatli günlük takvim">
       <div class="timeline-track" style="--day-minutes: ${dayMinutes}; --minute-size: ${minuteSize}px">
         <div class="timeline-elapsed" style="--elapsed: ${elapsed}" aria-hidden="true"></div>
-        <div class="timeline-rulers" aria-hidden="true">${ticks.join("")}
-          <div class="timeline-tick major timeline-last" style="--at: ${dayMinutes}"><time>24:00</time></div>
-        </div>
-        <div class="timeline-entries">${blocks.map((block) => dayBlock(block, date, nextDate, now)).join("")}</div>
+        ${timelineRulers(dayMinutes, (minute) => timeFormat.format(new Date(date.getTime() + minute * minuteMs)), "24:00")}
+        <div class="timeline-entries">${blocks.map((block) => timelineBlock(block, date, nextDate, now)).join("")}</div>
         ${today ? `<div class="timeline-now" style="--at: ${nowMinute}"><time aria-label="Şimdi">${timeFormat.format(now)}</time></div>` : ""}
       </div>
     </div>`;
@@ -566,67 +570,68 @@ function renderDay(now) {
   scroller.scrollTop = oldOffset ?? Math.max(0, (Math.floor(firstMinute / 60) * 60 - 30) * minuteSize);
 }
 
+function timelineRulers(dayMinutes, hourLabel, endLabel) {
+  const ticks = [];
+  for (let minute = 0; minute < dayMinutes; minute += 30) {
+    const major = minute % 60 === 0;
+    ticks.push(`<div class="timeline-tick ${major ? "major" : ""}" style="--at: ${minute}">
+      ${major ? `<time>${hourLabel(minute)}</time>` : ""}
+    </div>`);
+  }
+  return `<div class="timeline-rulers" aria-hidden="true">${ticks.join("")}
+    <div class="timeline-tick major timeline-last" style="--at: ${dayMinutes}"><time>${endLabel}</time></div>
+  </div>`;
+}
+
 function renderWeek(now) {
   const first = startOfWeek(selected);
+  const weekKey = formatDate(first);
   const dates = Array.from({ length: 7 }, (_, index) => addDays(first, index));
-  const columns = dates.map((date) => {
-    const timed = Array.from({ length: 24 }, () => []);
-    const specialDays = [];
-    for (const record of entriesOn(date)) {
-      if (record.kind !== "event") {
-        specialDays.push(record);
-        continue;
-      }
-      const hour = record.start < date ? 0 : record.start.getHours();
-      timed[hour].push(record);
-    }
-    return { date, timed, specialDays };
-  });
   const today = midnight(now);
-  const hour = now.getHours();
+  const nowMinute = weekMinute(now);
+  const dayMinutes = 24 * 60;
+  const previous = schedule.querySelector(".week-scroll");
+  const oldOffset = previous?.dataset.week === weekKey ? previous.scrollTop : null;
+  const columns = dates.map((date) => {
+    const nextDate = addDays(date, 1);
+    const isToday = sameDay(date, today);
+    const elapsed = date < today ? dayMinutes : isToday ? nowMinute : 0;
+    const entries = entriesOn(date);
+    const specialDays = entries.filter((record) => record.kind !== "event");
+    const blocks = layoutDay(
+      entries.filter((record) => record.kind === "event"),
+      date,
+      nextDate,
+      (timestamp) => timestamp >= nextDate ? dayMinutes : weekMinute(timestamp),
+    );
+    return { date, nextDate, isToday, elapsed, specialDays, blocks };
+  });
+
   schedule.dataset.view = "week";
-  schedule.style.setProperty("--days", String(dates.length));
   periodTitle.textContent =
     shortDate.format(first) + " – " + shortDate.format(dates.at(-1)) + " " + dates.at(-1).getFullYear();
-  const datesHeader = `<div class="schedule-row schedule-header">
-    <span class="schedule-label">Saat</span>
-    ${columns
-      .map(
-        ({ date, specialDays }) => `<div class="schedule-heading ${date < today ? "past" : ""}">
-      <button type="button" class="schedule-date ${date < today ? "past" : ""}"
-      data-date="${formatDate(date)}" aria-label="${dayFormat.format(date)}"
-      ${sameDay(date, today) ? 'aria-current="date"' : ""}>${weekdayFormat.format(date)} ${date.getDate()}</button>
-      ${specialDays.map((record) => scheduleRecord(record, date, now)).join("")}</div>`,
-      )
-      .join("")}
-    </div>`;
-  const hourRows = Array.from({ length: 24 }, (_, rowHour) => {
-    const label = String(rowHour).padStart(2, "0") + ":00";
-    return `<div class="schedule-row"><span class="schedule-label">${label}</span>
-      ${columns
-        .map(({ date, timed }) => {
-          const isToday = sameDay(date, today);
-          const past = date < today || (isToday && rowHour < hour);
-          const records = timed[rowHour];
-          let content = records.map((record) => scheduleRecord(record, date, now)).join("");
-          if (isToday && rowHour === hour) {
-            const marker = `<div class="schedule-marker">Şimdi ${timeFormat.format(now)}</div>`;
-            content =
-              records
-                .filter((record) => record.start < now)
-                .map((record) => scheduleRecord(record, date, now))
-                .join("") +
-              marker +
-              records
-                .filter((record) => record.start >= now)
-                .map((record) => scheduleRecord(record, date, now))
-                .join("");
-          }
-          return `<div class="schedule-slot ${past ? "past" : ""}">${content}</div>`;
-        })
-        .join("")}</div>`;
-  }).join("");
-  schedule.innerHTML = datesHeader + hourRows + '<div class="schedule-row schedule-end"><time class="schedule-label">23:59</time></div>';
+  const headings = columns.map(({ date, isToday, specialDays }) => `<div class="schedule-heading ${date < today ? "past" : ""}">
+    <button type="button" class="schedule-date" data-date="${formatDate(date)}" aria-label="${dayFormat.format(date)}"
+      ${isToday ? 'aria-current="date"' : ""}>${weekdayFormat.format(date)} ${date.getDate()}</button>
+    ${specialDays.map((record) => scheduleRecord(record, date, now)).join("")}</div>`).join("");
+  const dayColumns = columns.map(({ date, nextDate, isToday, elapsed, blocks }) => `<div class="week-column">
+    <div class="timeline-elapsed" style="--elapsed: ${elapsed}" aria-hidden="true"></div>
+    <div class="timeline-entries">${blocks.map((block) => timelineBlock(block, date, nextDate, now)).join("")}</div>
+    ${isToday ? `<div class="timeline-now" style="--at: ${nowMinute}" aria-hidden="true"></div>` : ""}
+  </div>`).join("");
+  schedule.innerHTML = `<div class="timeline-scroll week-scroll" data-week="${weekKey}" tabindex="0" role="region" aria-label="Saatli haftalık takvim">
+    <div class="schedule-row schedule-header"><span class="schedule-label">Saat</span>${headings}</div>
+    <div class="timeline-track week-track schedule-row" style="--day-minutes: ${dayMinutes}; --minute-size: ${minuteSize}px">
+      ${timelineRulers(dayMinutes, (minute) => String(minute / 60).padStart(2, "0") + ":00", "23:59")}
+      <div class="week-gutter" aria-hidden="true"></div>${dayColumns}
+      ${columns.some(({ isToday }) => isToday)
+        ? `<div class="timeline-now week-now-label" style="--at: ${nowMinute}"><time aria-label="Şimdi">${timeFormat.format(now)}</time></div>`
+        : ""}
+    </div>
+  </div>`;
+  const scroller = schedule.querySelector(".week-scroll");
+  const firstMinute = columns.find(({ date }) => sameDay(date, selected))?.blocks[0]?.start ?? 480;
+  scroller.scrollTop = oldOffset ?? Math.max(0, (Math.floor(firstMinute / 60) * 60 - 30) * minuteSize);
 }
 function render() {
   const now = new Date();
@@ -1299,7 +1304,7 @@ start().catch((error) => {
 function refreshCalendarTime() {
   if (!dialog.open && !calendar.contains(document.activeElement) && !schedule.contains(document.activeElement)) {
     render();
-  } else if (view === "day") {
+  } else if (view !== "month") {
     const now = Date.now();
     for (const event of schedule.querySelectorAll("[data-end-at]")) {
       event.classList.toggle("done", Number(event.dataset.endAt) <= now);

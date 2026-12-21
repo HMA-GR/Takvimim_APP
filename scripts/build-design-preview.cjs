@@ -34,6 +34,7 @@ for (const [name, view] of [
   ["index.html", "month"],
   ["ay-onizleme.html", "month"],
   ["gun-onizleme.html", "day"],
+  ["hafta-onizleme.html", "week"],
 ]) {
   writeFileSync(join(output, name), html.replace('<html lang="tr">', `<html lang="tr" data-preview-view="${view}">`));
 }

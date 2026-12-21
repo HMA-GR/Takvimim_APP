@@ -780,23 +780,61 @@
       }
       .schedule-row {
         display: grid;
-        grid-template-columns: 66px repeat(var(--days), minmax(0, 1fr));
+        grid-template-columns: var(--time-gutter) repeat(7, minmax(0, 1fr));
       }
-      .schedule-row + .schedule-row {
-        border-top: 1px solid #dce0e7;
+      .week-scroll,
+      .week-track {
+        --time-gutter: 66px;
       }
       .schedule-header {
+        position: sticky;
+        top: 0;
+        z-index: 4;
         background: var(--header);
       }
       .schedule-heading {
         min-width: 0;
-        border-left: 1px solid #dce0e7;
       }
       .schedule-heading.past {
         background: #f2f3f5;
       }
-      .schedule-end .schedule-label {
-        padding-block: 4px;
+      .week-track::before {
+        content: none;
+      }
+      .schedule-heading,
+      .week-column {
+        border-left: 1px solid #dce0e7;
+      }
+      .week-column {
+        position: relative;
+        min-width: 0;
+      }
+      .week-track .timeline-rulers {
+        z-index: 1;
+      }
+      .week-track .timeline-entries {
+        left: 2px;
+        right: 1px;
+        z-index: 2;
+        pointer-events: none;
+      }
+      .week-track .timeline-event {
+        width: max(0px, calc(var(--column-width) - 2px));
+        padding-inline: 8px 3px;
+        pointer-events: auto;
+      }
+      .week-track .timeline-event.single-line .timeline-card-text {
+        display: block;
+      }
+      .week-track .timeline-now {
+        z-index: 3;
+      }
+      .week-column .timeline-now {
+        left: 0;
+      }
+      .week-track .week-now-label {
+        right: auto;
+        width: 0;
       }
       .schedule-label {
         color: var(--muted);
@@ -819,26 +857,8 @@
         background: var(--light);
         color: var(--accent);
       }
-      .schedule-date.past,
-      .schedule-slot.past,
-      .schedule-label.past {
-        background: #f2f3f5;
+      .schedule-heading.past .schedule-date:not(:hover) {
         color: #606976;
-      }
-      .schedule-slot {
-        display: grid;
-        gap: 4px;
-        align-content: start;
-        border-left: 1px solid #dce0e7;
-        padding: 4px;
-        min-height: 43px;
-      }
-      .schedule-marker {
-        color: var(--accent);
-        font-size: 11px;
-        font-weight: 750;
-        border-top: 1px solid #7588b8;
-        padding: 2px 0;
       }
       .record {
         width: 100%;
@@ -1242,19 +1262,29 @@
           font-size: 8px;
           padding: 0 2px;
         }
-        .schedule-row {
-          grid-template-columns: 42px repeat(var(--days), minmax(0, 1fr));
+        .week-scroll,
+        .week-track {
+          --time-gutter: 42px;
         }
         .schedule-label,
-        .schedule-date,
-        .schedule-marker {
+        .schedule-date {
           font-size: 10px;
         }
         .schedule-label {
           padding-inline: 2px;
         }
-        .schedule[data-view="week"] .schedule-slot {
-          padding: 2px;
+        .week-track .timeline-event {
+          padding-inline: 5px 1px;
+        }
+        .week-track .timeline-event::before {
+          border-left-width: 3px;
+        }
+        .week-track .timeline-card-text strong,
+        .week-track .timeline-card-time {
+          font-size: 9px;
+        }
+        .week-track .timeline-location {
+          display: none;
         }
         .schedule[data-view="week"] .record {
           padding: 3px 2px;
