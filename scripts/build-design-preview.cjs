@@ -22,6 +22,13 @@ for (const file of libraries) {
 }
 
 html = html.replace("script-src 'self'", `script-src ${hashes.join(" ")}`);
+html = html.replace("font-src 'self'", "font-src data:");
+html = html.replace(/url\("(fonts\/Ubuntu-(?:Regular|Bold)\.ttf)"\)/g, (_match, file) => {
+  const font = readFileSync(join(source, file)).toString("base64");
+  return `url("data:font/ttf;base64,${font}")`;
+});
+const license = readFileSync(join(source, "fonts/UFL.txt"), "utf8");
+html = html.replace("</head>", () => `<!--\n${license}\n-->\n</head>`);
 mkdirSync(output, { recursive: true });
 for (const [name, view] of [
   ["index.html", "month"],

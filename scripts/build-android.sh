@@ -18,6 +18,7 @@ work="$root/build/android"
 output="$root/dist/Takvimim-1.0.0-android.apk"
 mkdir -p "$work"/{assets/web,java,classes,dex} "$root/dist"
 cp "$root/tasarim/"{index.html,app.js,calendar-data.js,platform.js} "$work/assets/web/"
+cp -R "$root/tasarim/fonts" "$work/assets/web/"
 "$build_tools/aapt2" compile --dir "$root/android/res" -o "$work/compiled.zip"
 "$build_tools/aapt2" link -I "$platform" --manifest "$root/android/AndroidManifest.xml" \
   --java "$work/java" -A "$work/assets" -o "$work/resources.apk" "$work/compiled.zip"

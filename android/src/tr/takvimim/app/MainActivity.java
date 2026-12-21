@@ -40,6 +40,8 @@ public final class MainActivity extends Activity {
         assets.put("/calendar-data.js", "text/javascript");
         assets.put("/platform.js", "text/javascript");
         assets.put("/app.js", "text/javascript");
+        assets.put("/fonts/Ubuntu-Regular.ttf", "font/ttf");
+        assets.put("/fonts/Ubuntu-Bold.ttf", "font/ttf");
         ASSETS = Collections.unmodifiableMap(assets);
     }
     private static final int IMPORT = 101, EXPORT = 102, NOTIFICATIONS = 103;
@@ -75,7 +77,9 @@ public final class MainActivity extends Activity {
                 if ("https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getHost())
                         && "GET".equals(request.getMethod()) && ASSETS.containsKey(path)) {
                     try {
-                        return new WebResourceResponse(ASSETS.get(path), "UTF-8", getAssets().open("web" + path));
+                        String type = ASSETS.get(path);
+                        String encoding = type.startsWith("font/") ? null : "UTF-8";
+                        return new WebResourceResponse(type, encoding, getAssets().open("web" + path));
                     } catch (java.io.IOException ignored) {
                         // Missing packaged assets should never fall through to the network.
                     }

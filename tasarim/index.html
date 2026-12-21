@@ -4,11 +4,25 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Takvimim — Tasarım önizlemesi</title>
     <style>
+      @font-face {
+        font-family: Ubuntu;
+        src: url("fonts/Ubuntu-Regular.ttf") format("truetype");
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Ubuntu;
+        src: url("fonts/Ubuntu-Bold.ttf") format("truetype");
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+      }
       :root {
         color-scheme: light;
         --ink: #252b36;
@@ -31,7 +45,8 @@
         background: var(--canvas);
         color: var(--ink);
         font:
-          15px/1.4 system-ui,
+          15px/1.4 Ubuntu,
+          system-ui,
           sans-serif;
       }
       button,
