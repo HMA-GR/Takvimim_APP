@@ -9,6 +9,8 @@ const toast = document.querySelector("#toast");
 const Data = window.CalendarData;
 const Platform = window.TakvimPlatform;
 const isPreview = Platform.kind === "preview";
+const previewParams = isPreview ? new URLSearchParams(location.search) : null;
+const showcase = previewParams?.get("ornek") === "1";
 const storageStatus = document.querySelector("#storage-status");
 let stored;
 let working;
@@ -16,7 +18,6 @@ let pending = Promise.resolve();
 let sequence = 0;
 
 const labels = { event: "Etkinlik", holiday: "Resmi tatil", important: "Önemli Gün" };
-const tones = { mint: "Yeşil", purple: "Mor", blue: "Mavi", peach: "Şeftali", sun: "Sarı" };
 const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
 const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long" });
@@ -81,8 +82,8 @@ const types = isPreview
       { id: id(), title: "Ders", time: "16:00", minutes: 90, tone: "peach", reminder: "15", atEnd: false },
     ]
   : [];
-let selected = midnight(new Date());
-let view = "month";
+let selected = addDays(midnight(new Date()), showcase ? 1 : 0);
+let view = showcase && previewParams.get("gorunum") === "gun" ? "day" : "month";
 let toastTimer;
 
 function timed(date, type, overrides = {}) {
@@ -130,12 +131,26 @@ function makeDemo(today) {
     [12, 0],
     [14, 2],
   ];
-  const completed = new Date(Math.max(today.getTime(), Math.min(morning.getTime(), Date.now() - 50 * 60000)));
+  const completed = showcase
+    ? at(today, "08:15")
+    : new Date(Math.max(today.getTime(), Math.min(morning.getTime(), Date.now() - 50 * 60000)));
   const upcoming = new Date(Math.max(at(today, "18:30").getTime(), Date.now() + 75 * 60000));
   return [
     ...plan.map(([offset, type]) => timed(addDays(today, offset), types[type])),
     timed(today, types[0], { start: completed, minutes: 30 }),
     timed(today, types[1], { start: upcoming }),
+    timed(today, types[0], {
+      title: "Proje görüşmesi",
+      time: "09:50",
+      minutes: 90,
+      tone: "indigo",
+      location: "Atölye",
+    }),
+    timed(today, types[3], { title: "Dil dersi", time: "12:35", minutes: 50, tone: "berry" }),
+    timed(today, types[1], { title: "Akşam vardiyası", time: "22:10", minutes: 270, tone: "teal" }),
+    timed(addDays(today, 3), types[0], { title: "Kontrol", time: "11:20", minutes: 40, tone: "red" }),
+    timed(addDays(today, 7), types[3], { title: "Atölye", time: "15:15", minutes: 120, tone: "orange" }),
+    timed(addDays(today, 11), types[1], { title: "Doğa yürüyüşü", time: "08:10", minutes: 165, tone: "olive" }),
     allDay(today, "Atölye yıl dönümü", "important", true),
     allDay(addDays(today, 5), "Aile buluşması", "important", true),
   ];
@@ -157,7 +172,7 @@ const routines = isPreview
       },
     ]
   : [];
-const storageKey = "takvimim-tasarim-v2";
+const storageKey = showcase ? "takvimim-tasarim-zaman-cizelgesi" : "takvimim-tasarim-v2";
 
 function putLists(calendar) {
   types.splice(0, types.length, ...Data.values(calendar, "types"));
@@ -375,6 +390,17 @@ function recordPrefix(record, date) {
   if (record.routineId || record.kind !== "event") return recordIcon(record) + " ";
   return record.start < date ? "↪︎ " : "";
 }
+function monthEntry(record, date, now) {
+  const title = escapeText(record.title);
+  const time = record.kind === "event" ? timeFormat.format(record.start) : "";
+  const timeLabel = record.kind === "event" ? timeRange(record) : labels[record.kind];
+  return `<button type="button" class="entry ${isPast(record, date, now) ? "done" : ""}"
+    data-tone="${record.tone}" ${recordTarget(record)} data-context="${formatDate(date)}"
+    aria-label="${title}, ${dayFormat.format(date)}, ${timeLabel}" title="${title} · ${timeLabel}">
+    <span class="entry-title">${recordPrefix(record, date)}${title}</span>
+    ${time && record.start >= date ? `<time>${time}</time>` : ""}
+  </button>`;
+}
 function renderMonth(now) {
   const month = new Date(selected.getFullYear(), selected.getMonth(), 1);
   const firstDay = startOfWeek(month);
@@ -402,13 +428,10 @@ function renderMonth(now) {
     return `<div class="${classes}">
 <button type="button" class="day-select" data-date="${dateKey}" aria-label="${dayFormat.format(date)}, ${items.length} kayıt" aria-pressed="${isSelected}" ${today ? 'aria-current="date"' : ""}><span class="date-number">${date.getDate()}</span></button>
 <div class="cell-items">${items
-      .slice(0, 2)
-      .map(
-        (record) =>
-          `<button type="button" class="entry ${isPast(record, date, now) ? "done" : ""}" data-tone="${record.tone}" ${recordTarget(record)} data-context="${dateKey}" aria-label="${escapeText(record.title)}, ${dayFormat.format(date)}" title="${escapeText(record.title)}">${recordPrefix(record, date)}${escapeText(record.title)}</button>`,
-      )
+      .slice(0, 3)
+      .map((record) => monthEntry(record, date, now))
       .join("")}
-${items.length > 2 ? `<button type="button" class="entry more" data-date="${dateKey}" aria-label="${items.length - 2} kayıt daha">+${items.length - 2} daha</button>` : ""}</div>
+${items.length > 3 ? `<button type="button" class="entry more" data-date="${dateKey}" aria-label="${items.length - 3} kayıt daha">+${items.length - 3} daha</button>` : ""}</div>
 </div>`;
   }).join("");
 }
@@ -428,10 +451,117 @@ function chooseView(next, focus = false) {
   if (focus) periodTitle.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
-function renderSchedule(now) {
-  const isWeek = view === "week";
-  const first = isWeek ? startOfWeek(selected) : selected;
-  const dates = Array.from({ length: isWeek ? 7 : 1 }, (_, index) => addDays(first, index));
+const minuteMs = 60000;
+const minuteSize = 1.2;
+const shortBlockMinutes = 20;
+
+function layoutDay(records, day, nextDay) {
+  const blocks = [];
+  let lanes = [];
+  let group = [];
+  let groupEnd = 0;
+
+  function finishGroup() {
+    for (const block of group) blocks.push({ ...block, columns: lanes.length });
+    group = [];
+    lanes = [];
+  }
+
+  for (const record of records) {
+    const start = (Math.max(record.start, day) - day) / minuteMs;
+    const end = (Math.min(record.end, nextDay) - day) / minuteMs;
+    // Reserve room for the clickable label of a very short event without enlarging its colored interval.
+    const labelEnd = Math.max(end, start + shortBlockMinutes);
+    if (start >= groupEnd) finishGroup();
+    let column = lanes.findIndex((laneEnd) => laneEnd <= start);
+    if (column < 0) column = lanes.length;
+    lanes[column] = labelEnd;
+    groupEnd = Math.max(groupEnd, labelEnd);
+    group.push({ record, start, end, column });
+  }
+  finishGroup();
+  return blocks;
+}
+
+function dayBlock(block, date, nextDate, now) {
+  const { record, start, end, column, columns } = block;
+  const title = escapeText(record.title);
+  const continuesIn = record.start < date;
+  const continuesOut = record.end > nextDate;
+  const visibleStart = continuesIn ? "00:00" : timeFormat.format(record.start);
+  const visibleEnd = record.end >= nextDate ? "24:00" : timeFormat.format(record.end);
+  const continuation = [continuesIn ? "Önceki günden" : "", continuesOut ? "Ertesi güne" : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const status = continuation ? " · " + continuation : "";
+  const past = date < midnight(now) || isPast(record, date, now);
+  return `<button type="button"
+    class="timeline-event ${past ? "done" : ""} ${end - start < shortBlockMinutes ? "compact" : ""}
+      ${end - start < 44 ? "single-line" : ""}
+      ${continuesIn ? "from-previous" : ""} ${continuesOut ? "to-next" : ""}"
+    data-tone="${record.tone}" ${recordTarget(record)} data-context="${formatDate(date)}"
+    style="--start: ${start}; --duration: ${end - start}; --column-left: ${(column / columns) * 100}%; --column-width: ${100 / columns}%"
+    aria-label="${title}, ${timeRange(record)}${status}" title="${title} · ${timeRange(record)}${status}">
+    <span class="timeline-card-text">
+      <strong>${record.routineId ? "↻ " : ""}${title}</strong>
+      <span class="timeline-card-time">${visibleStart}–${visibleEnd}${status}</span>
+      ${record.location ? `<span class="timeline-location">${escapeText(record.location)}</span>` : ""}
+    </span>
+  </button>`;
+}
+
+function renderDay(now) {
+  const date = selected;
+  const dateKey = formatDate(date);
+  const nextDate = addDays(date, 1);
+  const dayMinutes = (nextDate - date) / minuteMs;
+  const entries = entriesOn(date);
+  const blocks = layoutDay(
+    entries.filter((record) => record.kind === "event"),
+    date,
+    nextDate,
+  );
+  const allDay = entries.filter((record) => record.kind !== "event");
+  const previous = schedule.querySelector(".timeline-scroll");
+  const oldOffset = previous?.dataset.date === dateKey ? previous.scrollTop : null;
+  const nowMinute = (now - date) / minuteMs;
+  const today = nowMinute >= 0 && nowMinute < dayMinutes;
+  const elapsed = Math.min(dayMinutes, Math.max(0, nowMinute));
+  const ticks = [];
+  for (let minute = 0; minute < dayMinutes; minute += 30) {
+    const major = minute % 60 === 0;
+    ticks.push(`<div class="timeline-tick ${major ? "major" : ""}" style="--at: ${minute}">
+      ${major ? `<time>${timeFormat.format(new Date(date.getTime() + minute * minuteMs))}</time>` : ""}
+    </div>`);
+  }
+  schedule.dataset.view = "day";
+  periodTitle.textContent = dayFormat.format(date);
+  schedule.innerHTML = `
+    ${
+      allDay.length
+        ? `<section class="timeline-all-day" aria-label="Tüm gün">
+      <h2>Tüm gün</h2><div>${allDay.map((record) => scheduleRecord(record, date, now)).join("")}</div>
+    </section>`
+        : ""
+    }
+    <div class="timeline-scroll" data-date="${dateKey}" tabindex="0" role="region" aria-label="Saatli günlük takvim">
+      <div class="timeline-track" style="--day-minutes: ${dayMinutes}; --minute-size: ${minuteSize}px">
+        <div class="timeline-elapsed" style="--elapsed: ${elapsed}" aria-hidden="true"></div>
+        <div class="timeline-rulers" aria-hidden="true">${ticks.join("")}
+          <div class="timeline-tick major timeline-last" style="--at: ${dayMinutes}"><time>24:00</time></div>
+        </div>
+        <div class="timeline-entries">${blocks.map((block) => dayBlock(block, date, nextDate, now)).join("")}</div>
+        ${today ? `<div class="timeline-now" style="--at: ${nowMinute}"><time aria-label="Şimdi">${timeFormat.format(now)}</time></div>` : ""}
+      </div>
+    </div>`;
+  const scroller = schedule.querySelector(".timeline-scroll");
+  const firstMinute = blocks[0]?.start ?? (today ? nowMinute : 480);
+  scroller.scrollTop = oldOffset ?? Math.max(0, (Math.floor(firstMinute / 60) * 60 - 30) * minuteSize);
+}
+
+function renderWeek(now) {
+  const first = startOfWeek(selected);
+  const dates = Array.from({ length: 7 }, (_, index) => addDays(first, index));
   const columns = dates.map((date) => {
     const entries = entriesOn(date);
     const timed = new Map();
@@ -453,13 +583,11 @@ function renderSchedule(now) {
   if (dates.some((date) => sameDay(date, today))) occupiedHours.push(hour);
   const firstHour = Math.min(8, ...occupiedHours);
   const lastHour = Math.max(20, ...occupiedHours);
-  schedule.dataset.view = view;
+  schedule.dataset.view = "week";
   schedule.style.setProperty("--days", String(dates.length));
-  periodTitle.textContent = isWeek
-    ? shortDate.format(first) + " – " + shortDate.format(dates.at(-1)) + " " + dates.at(-1).getFullYear()
-    : dayFormat.format(selected);
-  const datesHeader = isWeek
-    ? `<div class="schedule-row schedule-header">
+  periodTitle.textContent =
+    shortDate.format(first) + " – " + shortDate.format(dates.at(-1)) + " " + dates.at(-1).getFullYear();
+  const datesHeader = `<div class="schedule-row schedule-header">
     <span class="schedule-label">Saat</span>
     ${dates
       .map(
@@ -468,8 +596,7 @@ function renderSchedule(now) {
       ${sameDay(date, today) ? 'aria-current="date"' : ""}>${weekdayFormat.format(date)} ${date.getDate()}</button>`,
       )
       .join("")}
-    </div>`
-    : "";
+    </div>`;
   const extraRows = [
     ["specials", "Tüm gün"],
     ["continuations", "Devam eden"],
@@ -489,7 +616,7 @@ function renderSchedule(now) {
   const hourRows = Array.from({ length: lastHour - firstHour + 1 }, (_, index) => {
     const rowHour = firstHour + index;
     const label = String(rowHour).padStart(2, "0") + ":00";
-    return `<div class="schedule-row"><span class="schedule-label ${!isWeek && (selected < today || (sameDay(selected, today) && rowHour < hour)) ? "past" : ""}">${label}</span>
+    return `<div class="schedule-row"><span class="schedule-label">${label}</span>
       ${columns
         .map(({ date, timed }) => {
           const isToday = sameDay(date, today);
@@ -525,7 +652,8 @@ function render() {
   document.querySelector('[data-action="prev"]').setAttribute("aria-label", "Önceki " + viewLabels[view]);
   document.querySelector('[data-action="next"]').setAttribute("aria-label", "Sonraki " + viewLabels[view]);
   if (view === "month") renderMonth(now);
-  else renderSchedule(now);
+  else if (view === "day") renderDay(now);
+  else renderWeek(now);
 }
 function selectDay(date) {
   selected = date;
@@ -657,10 +785,17 @@ function openRoutineEdit(existing) {
     <button type="submit" class="primary">Kaydet</button></div></form>`,
   );
 }
-function colorOptions(tone) {
-  return Object.entries(tones)
-    .map(([key, label]) => `<option value="${key}" ${key === tone ? "selected" : ""}>${label}</option>`)
-    .join("");
+function colorPicker(tone) {
+  return `<fieldset class="color-picker"><legend>Renk</legend><div class="swatches">
+    ${Object.entries(Data.TONES)
+      .map(
+        ([key, label]) => `<label class="swatch" data-tone="${key}">
+      <input type="radio" name="tone" value="${key}" ${key === tone ? "checked" : ""} required>
+      <span class="swatch-dot" aria-hidden="true"></span><span>${label}</span>
+    </label>`,
+      )
+      .join("")}
+  </div></fieldset>`;
 }
 function reminders(record) {
   const choices = [
@@ -676,7 +811,7 @@ function reminders(record) {
 function clockFields(info, showReminders = true) {
   return `<div class="field-pair"><label>Başlangıç saati<input type="time" name="time" required value="${info.time}"></label>
     <label>Süre (dakika)<input type="number" name="minutes" min="1" max="43200" required value="${info.minutes}"></label></div>
-    <label>Renk<select name="tone">${colorOptions(info.tone)}</select></label>${showReminders ? reminders(info) : ""}`;
+${colorPicker(info.tone)}${showReminders ? reminders(info) : ""}`;
 }
 function openTypeEdit(existing) {
   const type = existing ?? { title: "", time: "09:00", minutes: 60, tone: "mint", reminder: "", atEnd: false };

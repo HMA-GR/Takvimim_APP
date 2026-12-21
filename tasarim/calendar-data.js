@@ -5,7 +5,22 @@
   "use strict";
 
   const COLLECTIONS = ["types", "records", "routines"];
-  const TONES = new Set(["mint", "purple", "blue", "peach", "sun"]);
+  const TONES = Object.freeze({
+    mint: "Yeşil",
+    purple: "Mor",
+    blue: "Mavi",
+    peach: "Şeftali",
+    sun: "Sarı",
+    red: "Kırmızı",
+    orange: "Turuncu",
+    rose: "Pembe",
+    berry: "Böğürtlen",
+    indigo: "Lacivert",
+    sky: "Gök mavisi",
+    teal: "Turkuaz",
+    olive: "Zeytin",
+    slate: "Arduvaz",
+  });
   const REMINDERS = new Set(["", "0", "15", "30", "60"]);
   const ID = /^[a-zA-Z0-9_-]{1,80}$/;
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,7 +59,9 @@
   }
 
   function normalizeItem(collection, value) {
-    requireValue(object(value) && typeof value.id === "string" && ID.test(value.id) && TONES.has(value.tone));
+    requireValue(
+      object(value) && typeof value.id === "string" && ID.test(value.id) && Object.hasOwn(TONES, value.tone),
+    );
     const item = { id: value.id, title: text(value.title, 80, true), tone: value.tone };
     item.location = text(value.location ?? "", 160);
     if (collection === "types" || collection === "routines") {
@@ -218,5 +235,5 @@
     return validate(JSON.parse(text.replace(/^\uFEFF/, "")));
   }
 
-  return { COLLECTIONS, MAX_BYTES, empty, validate, parse, values, applyChanges, merge, ID };
+  return { COLLECTIONS, MAX_BYTES, TONES, empty, validate, parse, values, applyChanges, merge, ID };
 });
