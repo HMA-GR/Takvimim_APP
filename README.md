@@ -4,12 +4,12 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.7.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.7.0)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.7.1](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.7.1)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.7.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
-| Windows x64 | `Takvimim-1.7.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.7.1-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
+| Windows x64 | `Takvimim-1.7.1-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
@@ -55,10 +55,10 @@ Proje kararları için [ilk sürüm planına](PLAN.md), tasarım araştırması 
 
 ### Bir sürümü yeniden kullanma
 
-GitHub’da her sürüm etiketi, o sürümün kaynak kodunu ve bağımlılık kilidini sabitler. Örneğin 1.7.0 için depoyu etiketten klonlayıp aşağıdaki platforma özel derleme adımlarını kullan.
+GitHub’da her sürüm etiketi, o sürümün kaynak kodunu ve bağımlılık kilidini sabitler. Örneğin 1.7.1 için depoyu etiketten klonlayıp aşağıdaki platforma özel derleme adımlarını kullan.
 
 ```sh
-git clone --branch v1.7.0 https://github.com/HMA-GR/Takvimim_APP.git
+git clone --branch v1.7.1 https://github.com/HMA-GR/Takvimim_APP.git
 cd Takvimim_APP
 npm ci
 npm test

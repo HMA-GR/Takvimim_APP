@@ -1,13 +1,5 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="512" android:viewportHeight="512">
-    <path android:fillColor="#207C75"
-        android:pathData="M256,0A256,256 0,1 1,256 512A256,256 0,1 1,256 0Z" />
-    <group android:translateX="82" android:translateY="78" android:scaleX="0.68" android:scaleY="0.68">
-        <path android:fillColor="#252B36" android:pathData="M6 29h390v483H6z" />
-        <path android:fillColor="#EAEAEA" android:pathData="M6 30h390v153c0 80 24 130 110 208h-81l53 60H75C22 403 6 349 6 292z" />
-        <path android:fillColor="#F5F5F5" android:pathData="M6 30h195v361h-97C44 335 6 259 6 177z" />
-        <path android:fillColor="#252B36" android:pathData="M66 0h30v91H66zM186 0h30v91h-30zM306 0h30v91h-30z" />
-        <path android:fillColor="#207C75" android:pathData="M81 151h60v30H81zM171 151h60v30h-60zM261 151h60v30h-60zM96 211h60v30H96zM186 211h60v30h-60zM276 211h60v30h-60zM111 271h60v30h-60zM201 271h60v30h-60zM291 271h60v30h-60z" />
-    </group>
-</vector>
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/app_icon_background" />
+    <foreground android:drawable="@drawable/app_icon_foreground" />
+</adaptive-icon>
