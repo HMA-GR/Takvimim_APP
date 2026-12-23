@@ -19,40 +19,71 @@ let pending = Promise.resolve();
 let sequence = 0;
 
 const labels = { event: "Etkinlik", holiday: "Resmî tatil", important: "Önemli Gün" };
-const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long" });
-const batchMonthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
-const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long" });
-const weekDateFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long" });
-const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
-const weekdayFormat = new Intl.DateTimeFormat("tr-TR", { weekday: "short" });
+const minuteMs = 60000;
+const defaultGmt = 180;
+const gmtOffsets = Array.from({ length: 105 }, (_, index) => -720 + index * 15);
+const gmtPreference = "takvimim-gosterim-gmt";
+let displayGmt = defaultGmt;
+try {
+  const saved = localStorage.getItem(gmtPreference);
+  if (saved !== null && gmtOffsets.includes(Number(saved))) displayGmt = Number(saved);
+} catch {
+  // The calendar can still be used with its default display time.
+}
+function wallTime(instant, offset = displayGmt) {
+  return new Date(Number(instant) + offset * minuteMs);
+}
+function gmtLabel(offset) {
+  const hours = Math.floor(Math.abs(offset) / 60);
+  const minutes = Math.abs(offset) % 60;
+  return "GMT" + (offset < 0 ? "−" : "+") + hours + (minutes ? ":" + String(minutes).padStart(2, "0") : "");
+}
+function gmtField(name, offset, label = "GMT") {
+  return `<label>${label}<select name="${name}" aria-label="${label}">${gmtOffsets.map((choice) =>
+    `<option value="${choice}" ${choice === offset ? "selected" : ""}>${gmtLabel(choice)}</option>`
+  ).join("")}</select></label>`;
+}
+const timeFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const monthFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", month: "long" });
+const batchMonthFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", month: "long", year: "numeric" });
+const dayFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "long", weekday: "long" });
+const weekDateFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "long" });
+const shortDate = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "short" });
+const weekdayFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "short" });
 const viewLabels = { month: "ay", week: "hafta", day: "gün" };
 const hiddenKinds = new Set();
 
+function civilDate(year, month, day, hours = 0, minutes = 0) {
+  const result = new Date(Date.UTC(2000, 0, 1, hours, minutes));
+  result.setUTCFullYear(year, month, day);
+  return result;
+}
 function midnight(date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return civilDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 function addDays(date, count) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
+  return civilDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + count);
 }
 function startOfWeek(date) {
-  return addDays(date, -((date.getDay() + 6) % 7));
+  return addDays(date, -((date.getUTCDay() + 6) % 7));
 }
 function daysBetween(first, second) {
-  const dayNumber = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  return (dayNumber(second) - dayNumber(first)) / 86400000;
+  return (midnight(second) - midnight(first)) / 86400000;
 }
 function formatDate(date) {
   const format = (value) => String(value).padStart(2, "0");
-  return [date.getFullYear(), format(date.getMonth() + 1), format(date.getDate())].join("-");
+  return [date.getUTCFullYear(), format(date.getUTCMonth() + 1), format(date.getUTCDate())].join("-");
 }
 function parseDate(date) {
   const [year, month, day] = date.split("-").map(Number);
-  return new Date(year, month - 1, day);
+  return civilDate(year, month - 1, day);
 }
-function at(date, time) {
+function at(date, time, offset = defaultGmt) {
   const [hour, minute] = time.split(":").map(Number);
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute);
+  return new Date(date.getTime() + (hour * 60 + minute - offset) * minuteMs);
+}
+function timedInDisplay(record) {
+  return { ...record, start: wallTime(record.start), end: wallTime(record.end) };
 }
 function sameDay(first, second) {
   return formatDate(first) === formatDate(second);
@@ -85,14 +116,14 @@ const types = isPreview
       { id: id(), title: "Ders", time: "16:00", minutes: 90, tone: "peach", reminder: "15", atEnd: false },
     ]
   : [];
-let selected = addDays(midnight(new Date()), showcase ? 1 : 0);
+let selected = addDays(midnight(wallTime(Date.now())), showcase ? 1 : 0);
 let view = previewView === "day" || (showcase && previewParams.get("gorunum") === "gun") ? "day" : "month";
 if (previewView === "week") view = "week";
 let toastTimer;
 
 function timed(date, type, overrides = {}) {
   const values = { ...type, ...overrides };
-  const start = values.start ?? at(date, values.time);
+  const start = values.start ?? at(date, values.time, values.gmtOffset);
   return {
     id: overrides.id ?? id(),
     kind: "event",
@@ -100,6 +131,7 @@ function timed(date, type, overrides = {}) {
     tone: values.tone,
     start,
     end: new Date(start.getTime() + 60000 * values.minutes),
+    gmtOffset: values.gmtOffset,
     reminder: values.reminder ?? "",
     reminderAt: values.reminderAt,
     atEnd: values.atEnd,
@@ -138,7 +170,7 @@ function makeDemo(today) {
   ];
   const completed = showcase
     ? at(today, "08:15")
-    : new Date(Math.max(today.getTime(), Math.min(morning.getTime(), Date.now() - 50 * 60000)));
+    : new Date(Math.max(at(today, "00:00").getTime(), Math.min(morning.getTime(), Date.now() - 50 * 60000)));
   const upcoming = new Date(Math.max(at(today, "18:30").getTime(), Date.now() + 75 * 60000));
   return [
     ...plan.map(([offset, type]) => timed(addDays(today, offset), types[type])),
@@ -202,7 +234,7 @@ function mergeWithChoice(local, remote) {
         : [
             item.title,
             item.start
-              ? timeRange({ ...item, start: new Date(item.start), end: new Date(item.end) })
+              ? timeRange(timedInDisplay({ ...item, start: new Date(item.start), end: new Date(item.end) }))
               : item.date || item.time || "",
             item.location,
             item.days ? item.days + " gün" : "",
@@ -341,12 +373,15 @@ function routineEntriesOn(date) {
   return routines.flatMap((routine) => {
     const startDate = parseDate(routine.date);
     const index = daysBetween(startDate, date);
-    const first = Math.max(index - Math.ceil(routine.minutes / 1440), 0);
-    const last = Math.min(index, routine.days - 1);
+    const first = Math.max(index - Math.ceil(routine.minutes / 1440) - 2, 0);
+    const last = Math.min(index + 2, routine.days - 1);
     const entries = [];
     for (let offset = first; offset <= last; offset++) {
       const occurrenceDate = addDays(startDate, offset);
-      const entry = timed(occurrenceDate, routine, { id: `routine-${routine.id}-${offset}` });
+      const [hours, minutes] = routine.time.split(":").map(Number);
+      const start = new Date(occurrenceDate.getUTCFullYear(), occurrenceDate.getUTCMonth(),
+        occurrenceDate.getUTCDate(), hours, minutes);
+      const entry = timedInDisplay(timed(occurrenceDate, routine, { start, id: `routine-${routine.id}-${offset}` }));
       if (entry.start < endOfDay && entry.end > date) entries.push({ ...entry, routineId: routine.id });
     }
     return entries;
@@ -356,10 +391,14 @@ function routineEntriesOn(date) {
 function entriesOn(date) {
   const dateKey = formatDate(date);
   const endOfDay = addDays(date, 1);
-  const matching = records.filter((record) => {
-    if (hiddenKinds.has(record.kind)) return false;
-    if (record.kind === "event") return record.start < endOfDay && record.end > date;
-    return record.repeat ? record.date.slice(5) === dateKey.slice(5) : record.date === dateKey;
+  const startsAt = at(date, "00:00", displayGmt);
+  const endsAt = at(endOfDay, "00:00", displayGmt);
+  const matching = records.flatMap((record) => {
+    if (hiddenKinds.has(record.kind)) return [];
+    if (record.kind === "event") {
+      return record.start < endsAt && record.end > startsAt ? [timedInDisplay(record)] : [];
+    }
+    return (record.repeat ? record.date.slice(5) === dateKey.slice(5) : record.date === dateKey) ? [record] : [];
   });
   if (!hiddenKinds.has("holiday")) {
     for (const title of window.TurkiyeTatilleri[dateKey] ?? []) {
@@ -423,10 +462,10 @@ function monthEntry(record, date, now) {
   </button>`;
 }
 function renderMonth(now) {
-  const month = new Date(selected.getFullYear(), selected.getMonth(), 1);
+  const month = civilDate(selected.getUTCFullYear(), selected.getUTCMonth(), 1);
   const firstDay = startOfWeek(month);
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const rows = Math.ceil((((month.getDay() + 6) % 7) + daysInMonth) / 7);
+  const daysInMonth = civilDate(month.getUTCFullYear(), month.getUTCMonth() + 1, 0).getUTCDate();
+  const rows = Math.ceil((((month.getUTCDay() + 6) % 7) + daysInMonth) / 7);
   calendar.style.setProperty("--weeks", String(rows));
   periodTitle.textContent = monthFormat.format(month);
   calendar.innerHTML = Array.from({ length: rows * 7 }, (_, index) => {
@@ -439,7 +478,7 @@ function renderMonth(now) {
     const classes = [
       "cell",
       index % 7 >= 5 && "weekend",
-      date.getMonth() !== month.getMonth() && "outside",
+      date.getUTCMonth() !== month.getUTCMonth() && "outside",
       today && "today",
       past && "past",
       isSelected && "selected",
@@ -447,7 +486,7 @@ function renderMonth(now) {
       .filter(Boolean)
       .join(" ");
     return `<div class="${classes}">
-<button type="button" class="day-select" data-date="${dateKey}" aria-label="${dayFormat.format(date)}, ${items.length} kayıt" aria-pressed="${isSelected}" ${today ? 'aria-current="date"' : ""}><span class="date-number">${date.getDate()}</span></button>
+<button type="button" class="day-select" data-date="${dateKey}" aria-label="${dayFormat.format(date)}, ${items.length} kayıt" aria-pressed="${isSelected}" ${today ? 'aria-current="date"' : ""}><span class="date-number">${date.getUTCDate()}</span></button>
 <div class="cell-items">${items
       .slice(0, 3)
       .map((record) => monthEntry(record, date, now))
@@ -474,7 +513,7 @@ function chooseView(next, focus = false, now) {
 }
 function showNow() {
   const now = new Date();
-  selected = midnight(now);
+  selected = midnight(wallTime(now));
   chooseView("day", true, now);
 
   const scroller = schedule.querySelector(".timeline-scroll");
@@ -488,16 +527,15 @@ function showNow() {
   scroller.style.setProperty("--timeline-after", after + "px");
   scroller.scrollTop = target + before;
 }
-const minuteMs = 60000;
 const minuteSize = 1.2;
 const shortBlockMinutes = 20;
 
 function weekMinute(timestamp) {
   const time = new Date(timestamp);
-  return time.getHours() * 60 + time.getMinutes() + time.getSeconds() / 60 + time.getMilliseconds() / minuteMs;
+  return time.getUTCHours() * 60 + time.getUTCMinutes() + time.getUTCSeconds() / 60 + time.getUTCMilliseconds() / minuteMs;
 }
 
-function layoutDay(records, day, nextDay, minuteAt = (timestamp) => (timestamp - day) / minuteMs) {
+function layoutDay(records, day, nextDay) {
   const blocks = [];
   let lanes = [];
   let group = [];
@@ -509,14 +547,10 @@ function layoutDay(records, day, nextDay, minuteAt = (timestamp) => (timestamp -
     lanes = [];
   }
 
-  const lastMinute = minuteAt(nextDay.getTime());
   const intervals = records.map((record) => {
-    const startAt = Math.max(record.start, day);
-    const endAt = Math.min(record.end, nextDay);
-    const start = minuteAt(startAt);
-    const end = minuteAt(endAt);
-    // Keep an event visible if its clock time repeats when daylight saving time ends.
-    return { record, start, end: end > start ? end : Math.min(lastMinute, start + (endAt - startAt) / minuteMs) };
+    const start = (Math.max(record.start, day) - day) / minuteMs;
+    const end = (Math.min(record.end, nextDay) - day) / minuteMs;
+    return { record, start, end };
   }).sort((first, second) => first.start - second.start);
   for (const { record, start, end } of intervals) {
     // Reserve room for the clickable label of a very short event without enlarging its colored interval.
@@ -550,7 +584,7 @@ function timelineBlock(block, date, nextDate, now) {
       ${end - start < 44 ? "single-line" : ""}
       ${continuesIn ? "from-previous" : ""} ${continuesOut ? "to-next" : ""}"
     data-tone="${displayTone(record)}" ${recordTarget(record)} data-context="${formatDate(date)}"
-    ${record.completed ? "data-completed" : `data-end-at="${visibleEndAt}"`}
+    ${record.completed ? "data-completed" : `data-end-at="${visibleEndAt - displayGmt * minuteMs}"`}
     style="--start: ${start}; --duration: ${end - start}; --column-left: ${(column / columns) * 100}%; --column-width: ${100 / columns}%"
     aria-label="${title}, ${timeRange(record)}${status}" title="${title} · ${timeRange(record)}${status}">
     <span class="timeline-card-text">
@@ -642,7 +676,6 @@ function renderWeek(now) {
       entries.filter((record) => record.kind === "event"),
       date,
       nextDate,
-      (timestamp) => timestamp >= nextDate ? dayMinutes : weekMinute(timestamp),
     );
     return { date, nextDate, isToday, elapsed, specialDays, blocks };
   });
@@ -651,7 +684,9 @@ function renderWeek(now) {
   periodTitle.textContent = weekDateFormat.format(first) + " – " + weekDateFormat.format(dates.at(-1));
   const headings = columns.map(({ date, isToday, specialDays }) => `<div class="schedule-heading ${date < today ? "past" : ""}">
     <button type="button" class="schedule-date" data-date="${formatDate(date)}" aria-label="${dayFormat.format(date)}"
-      ${isToday ? 'aria-current="date"' : ""}>${weekdayFormat.format(date)} ${date.getDate()}</button>
+      ${isToday ? 'aria-current="date"' : ""} aria-pressed="${sameDay(date, selected)}">
+      <span class="schedule-weekday">${weekdayFormat.format(date)}</span>
+      <span class="schedule-day-number">${date.getUTCDate()}</span></button>
     ${specialDays.map((record) => scheduleRecord(record, date, now)).join("")}</div>`).join("");
   const dayColumns = columns.map(({ date, nextDate, isToday, elapsed, blocks }) => `<div class="week-column">
     <div class="timeline-elapsed" style="--elapsed: ${elapsed}" aria-hidden="true"></div>
@@ -659,7 +694,10 @@ function renderWeek(now) {
     ${isToday ? `<div class="timeline-now" style="--at: ${nowMinute}" aria-hidden="true"></div>` : ""}
   </div>`).join("");
   schedule.innerHTML = `<div class="timeline-scroll week-scroll" data-week="${weekKey}" tabindex="0" role="region" aria-label="Saatli haftalık takvim">
-    <div class="schedule-row schedule-header"><span class="schedule-label">Saat</span>${headings}</div>
+    <div class="schedule-row schedule-header">
+      <button type="button" class="schedule-gmt" data-action="display-gmt" aria-label="Takvim saat dilimini değiştir, ${gmtLabel(displayGmt)}">
+        ${gmtLabel(displayGmt)}</button>${headings}
+    </div>
     <div class="timeline-track week-track schedule-row" style="--day-minutes: ${dayMinutes}; --minute-size: ${minuteSize}px">
       ${timelineRulers(dayMinutes, (minute) => String(minute / 60).padStart(2, "0") + ":00", "23:59")}
       <div class="week-gutter" aria-hidden="true"></div>${dayColumns}
@@ -672,7 +710,8 @@ function renderWeek(now) {
   const firstMinute = columns.find(({ date }) => sameDay(date, selected))?.blocks[0]?.start ?? 480;
   scroller.scrollTop = oldOffset ?? Math.max(0, (Math.floor(firstMinute / 60) * 60 - 30) * minuteSize);
 }
-function render(now = new Date()) {
+function render(instant = new Date()) {
+  const now = wallTime(instant);
   monthView.hidden = view !== "month";
   schedule.hidden = view === "month";
   for (const button of document.querySelectorAll("[data-view-mode]")) {
@@ -693,9 +732,35 @@ function navigate(offset) {
     selectDay(addDays(selected, offset * (view === "week" ? 7 : 1)));
     return;
   }
-  const month = new Date(selected.getFullYear(), selected.getMonth() + offset, 1);
-  const today = midnight(new Date());
-  selectDay(month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() ? today : month);
+  const month = civilDate(selected.getUTCFullYear(), selected.getUTCMonth() + offset, 1);
+  const today = midnight(wallTime(Date.now()));
+  selectDay(month.getUTCFullYear() === today.getUTCFullYear() && month.getUTCMonth() === today.getUTCMonth() ? today : month);
+}
+for (const panel of [monthView, schedule]) {
+  let swipe;
+  let skipClickAt = 0;
+  panel.addEventListener("pointerdown", (event) => {
+    if (event.isPrimary && event.button === 0 && !dialog.open) {
+      skipClickAt = 0;
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+  });
+  panel.addEventListener("pointercancel", () => { swipe = null; });
+  panel.addEventListener("pointerup", (event) => {
+    if (swipe?.id !== event.pointerId) return;
+    const horizontal = event.clientX - swipe.x;
+    const vertical = event.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(horizontal) < 55 || Math.abs(horizontal) < Math.abs(vertical) * 1.5) return;
+    skipClickAt = performance.now() + 100;
+    navigate(horizontal < 0 ? 1 : -1);
+  });
+  panel.addEventListener("click", (event) => {
+    if (performance.now() < skipClickAt && event.detail) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
 }
 function announce(message) {
   clearTimeout(toastTimer);
@@ -753,13 +818,13 @@ function openBatchPresets() {
 }
 function renderBatchDates(focusSelector) {
   const { month, days, type } = batchPreset;
-  const blanks = (month.getDay() + 6) % 7;
-  const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const blanks = (month.getUTCDay() + 6) % 7;
+  const count = civilDate(month.getUTCFullYear(), month.getUTCMonth() + 1, 0).getUTCDate();
   const buttons = Array.from({ length: count }, (_, index) => {
     const date = addDays(month, index);
     const key = formatDate(date);
     return `<button type="button" data-batch-date="${key}" aria-label="${dayFormat.format(date)}"
-      aria-pressed="${days.has(key)}">${date.getDate()}</button>`;
+      aria-pressed="${days.has(key)}">${date.getUTCDate()}</button>`;
   }).join("");
   showDialog("Tarihleri seç", type.title + " · " + type.time + " · " + duration(type.minutes),
     `<div class="batch-header">
@@ -821,7 +886,7 @@ function routineCard(routine, today) {
     </button>`;
 }
 function openRoutines() {
-  const today = midnight(new Date());
+  const today = midnight(wallTime(Date.now()));
   const active = [];
   const upcoming = [];
   for (const routine of routines) {
@@ -913,15 +978,17 @@ function eventReminder(record) {
     </fieldset>${endReminder(record)}`;
 }
 function reminderRow(when) {
+  const wall = when ? wallTime(when) : null;
   return `<div class="reminder-row">
-    <label>Bildirim tarihi<input type="date" name="reminderDate" value="${when ? formatDate(when) : ""}" required></label>
-    <label>Bildirim saati<input type="time" name="reminderTime" value="${when ? timeFormat.format(when) : ""}" required></label>
+    <label>Bildirim tarihi<input type="date" name="reminderDate" value="${wall ? formatDate(wall) : ""}" required></label>
+    <label>Bildirim saati<input type="time" name="reminderTime" value="${wall ? timeFormat.format(wall) : ""}" required></label>
     <button type="button" class="icon" data-action="remove-reminder" aria-label="Bildirimi kaldır">×</button>
   </div>`;
 }
-function clockFields(info) {
-  return `<div class="field-pair"><label>Başlangıç saati<input type="time" name="time" required value="${info.time}"></label>
-    <label>Süre (dakika)<input type="number" name="minutes" min="1" max="43200" required value="${info.minutes}"></label></div>
+function clockFields(info, eventGmt) {
+  return `<div class="field-pair ${eventGmt === undefined ? "" : "event-clock"}"><label>Başlangıç saati<input type="time" name="time" required value="${info.time}"></label>
+    <label>Süre (dakika)<input type="number" name="minutes" min="1" max="43200" required value="${info.minutes}"></label>
+    ${eventGmt === undefined ? "" : gmtField("eventGmt", eventGmt)}</div>
 ${colorPicker(info.tone)}`;
 }
 function openTypeEdit(existing) {
@@ -936,29 +1003,33 @@ function openTypeEdit(existing) {
     "entry",
   );
 }
-function openRecordEdit(kind, existing, time = "09:00") {
+function openRecordEdit(kind, existing, slotTime) {
+  const eventGmt = existing?.gmtOffset ?? defaultGmt;
+  const eventStart = existing?.start ?? (slotTime ? at(selected, slotTime, displayGmt) : null);
+  const eventWall = eventStart ? wallTime(eventStart, eventGmt) : null;
   const record = existing ?? {
     title: "",
     kind,
     tone: "red",
-    time,
+    time: eventWall ? timeFormat.format(eventWall) : "09:00",
+    start: eventStart,
     minutes: 60,
     reminder: "",
     atEnd: false,
   };
-  const date = existing?.start ? formatDate(existing.start) : (existing?.date ?? formatDate(selected));
+  const date = eventWall ? formatDate(eventWall) : (existing?.date ?? formatDate(selected));
   const info = existing?.start
-    ? { ...existing, time: timeFormat.format(existing.start), minutes: (existing.end - existing.start) / 60000 }
+    ? { ...existing, time: timeFormat.format(eventWall), minutes: (existing.end - existing.start) / minuteMs }
     : record;
   showDialog(
     existing ? record.title : labels[kind] + " ekle",
-    existing?.start ? timeRange(existing) : dayFormat.format(selected),
+    existing?.start ? timeRange(timedInDisplay(existing)) : dayFormat.format(selected),
     `<form class="fields" data-form="record" data-kind="${kind}" data-id="${existing?.id ?? ""}">
     <label>Ad<input name="title" maxlength="80" value="${escapeText(record.title)}" required></label>
     <label>Tarih<input name="date" type="date" value="${date}" required></label>
     ${
       kind === "event"
-        ? locationField(record.location) + clockFields(info) + eventReminder(info)
+        ? locationField(record.location) + clockFields(info, eventGmt) + eventReminder(info)
         : `<label class="check"><input name="repeat" type="checkbox" ${record.repeat ? "checked" : ""}> Her yıl tekrarla</label>
 ${kind === "important" ? `<label>Hatırlatma saati<input name="remindTime" type="time" value="${escapeText(record.remindTime ?? "")}"></label>` : ""}`
     }
@@ -973,7 +1044,7 @@ let importedBackup;
 let lastSync = "";
 
 function syncTime() {
-  const now = new Date();
+  const now = wallTime(Date.now());
   return "Son eşitleme · " + dayFormat.format(now) + " " + timeFormat.format(now);
 }
 
@@ -1154,6 +1225,23 @@ function saveForm(event) {
     changePairing(data.get("code")).catch(notifyFailure);
     return;
   }
+  if (form.dataset.form === "display-gmt") {
+    const offset = Number(data.get("displayGmt"));
+    if (!gmtOffsets.includes(offset)) return;
+    const wasToday = sameDay(selected, wallTime(Date.now()));
+    displayGmt = offset;
+    try {
+      localStorage.setItem(gmtPreference, String(offset));
+    } catch {
+      // Display time still changes for this session.
+    }
+    if (wasToday) selected = midnight(wallTime(Date.now()));
+    schedule.querySelector(".week-scroll")?.removeAttribute("data-week");
+    dialog.close();
+    render();
+    schedule.querySelector('[data-action="display-gmt"]')?.focus({ preventScroll: true });
+    return;
+  }
   const title = data.get("title").trim();
   if (!title) {
     form.elements.title.setCustomValidity("Bir ad gir.");
@@ -1203,16 +1291,18 @@ function saveForm(event) {
     return;
   }
   const kind = form.dataset.kind;
+  const gmtOffset = Number(data.get("eventGmt"));
   const record =
-    kind === "event" ? timed(date, { title, ...clockValues(data) }) : allDay(date, title, kind, data.has("repeat"));
+    kind === "event" ? timed(date, { title, ...clockValues(data), gmtOffset }) : allDay(date, title, kind, data.has("repeat"));
   if (kind === "event" && data.has("reminderEnabled")) {
     const reminders = new Set();
     for (const row of form.querySelectorAll(".reminder-row")) {
       const day = row.querySelector('[name="reminderDate"]').value;
       const field = row.querySelector('[name="reminderTime"]');
       const time = field.value;
-      const when = at(parseDate(day), time);
-      if (!Number.isFinite(when.getTime()) || formatDate(when) !== day || timeFormat.format(when) !== time) {
+      const when = at(parseDate(day), time, displayGmt);
+      const wall = wallTime(when);
+      if (!Number.isFinite(when.getTime()) || formatDate(wall) !== day || timeFormat.format(wall) !== time) {
         field.setCustomValidity("Geçerli bir bildirim tarihi ve saati seç.");
       } else if (when > record.start) {
         field.setCustomValidity("Bildirim, etkinliğin başlangıcında veya öncesinde olmalı.");
@@ -1235,7 +1325,7 @@ function saveForm(event) {
   }
   persist();
   dialog.close();
-  selectDay(date);
+  selectDay(kind === "event" ? midnight(wallTime(record.start)) : date);
   announce("Kayıt kaydedildi.");
 }
 document.addEventListener("submit", saveForm);
@@ -1260,7 +1350,7 @@ document.addEventListener("click", (event) => {
   if (button.dataset.batchType) {
     const type = types.find((item) => item.id === button.dataset.batchType);
     if (!type) return;
-    const month = new Date(selected.getFullYear(), selected.getMonth(), 1);
+    const month = civilDate(selected.getUTCFullYear(), selected.getUTCMonth(), 1);
     batchPreset = { type, month, days: new Set([formatDate(selected)]) };
     renderBatchDates('[data-batch-date][aria-pressed="true"]');
     return;
@@ -1373,13 +1463,19 @@ document.addEventListener("click", (event) => {
     case "events":
       openEventMenu();
       break;
+    case "display-gmt":
+      showDialog("Takvim saat dilimi", "Ay, hafta ve gün görünümlerinde kullanılır.",
+        `<form class="fields" data-form="display-gmt">
+          ${gmtField("displayGmt", displayGmt, "Görüntüleme saati")}
+          <div class="actions"><button type="submit" class="primary">Uygula</button></div></form>`, "entry");
+      break;
     case "batch-presets":
       openBatchPresets();
       break;
     case "batch-prev":
     case "batch-next": {
       const month = batchPreset.month;
-      batchPreset.month = new Date(month.getFullYear(), month.getMonth() + (action === "batch-prev" ? -1 : 1), 1);
+      batchPreset.month = civilDate(month.getUTCFullYear(), month.getUTCMonth() + (action === "batch-prev" ? -1 : 1), 1);
       renderBatchDates(`[data-action="${action}"]`);
       break;
     }

@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
         CalendarAlarms.createChannels(this);
         view = new WebView(this);
         view.getSettings().setJavaScriptEnabled(true);
+        view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
         view.getSettings().setSupportMultipleWindows(false);

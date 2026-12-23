@@ -109,6 +109,17 @@ test("multiple before-event reminders round-trip independently of the end notifi
   assert.throws(() => change(merged, "phone", [{ ...input, remindersAt: [times[0], "2026-12-20T10:01:00Z"] }]), /geçersiz/);
 });
 
+test("fixed event GMT survives backup and merge without changing the saved instant", () => {
+  const legacy = change(Data.empty(), "phone", [record()]);
+  const withZone = change(legacy, "phone", [{ ...record(), gmtOffset: 0 }]);
+  const backup = Data.parse(JSON.stringify(withZone));
+  const merged = Data.merge(legacy, backup, "windows").calendar;
+  assert.equal(merged.version, 5);
+  assert.equal(Data.values(merged, "records")[0].gmtOffset, 0);
+  assert.equal(Data.values(merged, "records")[0].start, record().start);
+  assert.throws(() => change(legacy, "phone", [{ ...record(), gmtOffset: -735 }]), /geçersiz/);
+});
+
 test("TLS pairing rejects another key, and stale revisions cannot overwrite a newer file", async (t) => {
   const root = await fs.mkdtemp(path.join(tmpdir(), "takvimim-test-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));

@@ -32,6 +32,7 @@ async function main() {
     arch: "x64",
     electronVersion,
     electronZipDir,
+    icon: path.join(root, "desktop", "icon.ico"),
     out: folder,
     overwrite: true,
     asar: true,
