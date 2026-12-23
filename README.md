@@ -4,15 +4,16 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.2.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.2.0)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.3.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.3.0)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.2.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimleri için Takvimim içindeki **Bildirimler** ekranını kullan. |
-| Windows x64 | `Takvimim-1.2.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.3.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
+| Windows x64 | `Takvimim-1.3.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
+- **Şimdi**, bugünün gün görünümünü açar ve geçerli saat çizgisini ortalar.
 - **Ekle → Etkinlik** altında tek seferlik bir etkinlik oluşturabilir veya kayıtlı bir etkinlik tipini doğrudan seçebilirsin. Etkinliklerde yer, süre, not ve bildirim tercihleri düzenlenebilir.
 - **Rutin Oluştur** başlangıç günü dahil olmak üzere belirlediğin gün sayısı kadar her gün bir etkinlik gösterir. **Rutinlerini gör** menüsü mevcut rutinleri ve kalan gün sayısını listeler.
 - **Resmi tatil** ve **Önemli Gün** elle eklenir. Her kayıt için yıllık tekrar ayrı seçilir.

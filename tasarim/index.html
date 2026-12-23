@@ -28,7 +28,7 @@
         --ink: #252b36;
         --muted: #545e6d;
         --line: #cdd2da;
-        --canvas: #f4f3ee;
+        --canvas: #fff;
         --paper: #fff;
         --accent: #304689;
         --light: #e7edff;
@@ -90,26 +90,6 @@
         display: flex;
         flex-direction: column;
         min-height: 100vh;
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 0 8px 34px;
-        font-size: 23px;
-        font-weight: 750;
-        letter-spacing: -0.7px;
-      }
-      .brand-icon {
-        display: grid;
-        place-items: center;
-        width: 39px;
-        height: 39px;
-        border-radius: 8px;
-        background: #dbe6ff;
-        color: #304689;
-        font-size: 24px;
-        line-height: 1;
       }
       .nav {
         display: grid;
@@ -216,30 +196,57 @@
         align-items: center;
         gap: 9px;
       }
-      .month-nav,
-      .view-switch {
-        gap: 3px;
-        padding: 3px;
-        background: var(--paper);
-        border: 1px solid var(--line);
-        border-radius: 11px;
+      .top > h1 {
+        margin-right: auto;
       }
-      .view-switch {
+      .view-switch,
+      .month-nav {
         gap: 2px;
       }
-      .view-switch button {
+      .view-switch button,
+      .plain-icon {
         border: 0;
-        border-radius: 7px;
         background: transparent;
-        padding: 6px 11px;
+        color: var(--muted);
+      }
+      .view-switch button {
+        position: relative;
+        min-height: 40px;
+        padding: 6px 10px;
         font-weight: 700;
       }
-      .view-switch button:hover {
-        background: var(--light);
+      .view-switch button:hover,
+      .view-switch button[aria-pressed="true"],
+      .plain-icon:hover {
+        color: var(--accent);
       }
-      .view-switch button[aria-pressed="true"] {
-        background: var(--accent);
-        color: white;
+      .view-switch button[aria-pressed="true"]::after {
+        content: "";
+        position: absolute;
+        inset: auto 10px 3px;
+        height: 2px;
+        background: currentColor;
+      }
+      .plain-icon {
+        display: grid;
+        place-items: center;
+        min-width: 40px;
+        min-height: 44px;
+        padding: 0;
+      }
+      .plain-icon svg {
+        width: 21px;
+        height: 21px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 3.25;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .notification-button svg {
+        width: 23px;
+        height: 23px;
+        stroke-width: 1.9;
       }
       .control,
       .primary,
@@ -257,6 +264,15 @@
       .icon:hover,
       .text-button:hover {
         background: #eef1f8;
+      }
+      .now-button {
+        border-radius: 0;
+        border-color: var(--ink);
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .now-button:hover {
+        background: var(--rail);
       }
       .icon {
         min-width: 34px;
@@ -287,7 +303,6 @@
       .calendar,
       .schedule {
         border: 1px solid var(--line);
-        border-radius: 8px;
         background: var(--paper);
         overflow: hidden;
         box-shadow: var(--shadow);
@@ -321,7 +336,8 @@
         border: 0;
         border-right: 1px solid #dce0e7;
         border-bottom: 1px solid #dce0e7;
-        background: #fff;
+        --day-surface: var(--paper);
+        background: var(--day-surface);
         position: relative;
       }
       .cell:nth-child(7n) {
@@ -331,19 +347,19 @@
         border-bottom: 0;
       }
       .cell.weekend {
-        background: #f7f8fa;
-      }
-      .cell.past {
-        background: #f2f3f5;
+        --day-surface: #f7f8fa;
       }
       .cell.outside {
-        background: #f0f1f3;
+        --day-surface: #f0f1f3;
       }
       .cell:hover {
-        background: #edf1fc;
+        --day-surface: #edf1fc;
+      }
+      .cell.past {
+        background: color-mix(in srgb, var(--day-surface), var(--paper) 45%);
       }
       .cell.selected {
-        background: #eaf0fe;
+        --day-surface: #eaf0fe;
         box-shadow: inset 0 0 0 1.5px #8c9ec9;
         z-index: 1;
       }
@@ -368,13 +384,14 @@
         place-items: center;
         min-width: 26px;
         height: 26px;
-        border-radius: 8px;
         font-size: 13px;
         font-weight: 750;
       }
-      .past .date-number,
       .outside .date-number {
-        color: #606976;
+        color: var(--muted);
+      }
+      .past .date-number {
+        opacity: 0.72;
       }
       .today .date-number {
         background: var(--accent);
@@ -396,7 +413,6 @@
         padding: 3px 5px;
         border: 1px solid var(--tone-edge);
         border-left: 4px solid var(--tone-dot);
-        border-radius: 4px;
         background: var(--tone-bg);
         color: var(--tone-ink);
         text-align: left;
@@ -512,18 +528,18 @@
         --tone-edge: #909db0;
       }
       .entry.done,
-      .past .entry,
-      .record.done {
-        --tone-bg: #eceff2;
-        --tone-ink: #505b6b;
-        --tone-dot: #7b889a;
-        --tone-edge: #aeb7c4;
+      .past .entry[data-tone],
+      .record.done,
+      .timeline-event.done::before {
+        background: color-mix(in srgb, var(--tone-bg), var(--paper) 58%);
+        border-color: color-mix(in srgb, var(--tone-edge), var(--paper) 48%);
+        border-left-color: color-mix(in srgb, var(--tone-dot), var(--paper) 35%);
       }
+      .entry.done,
+      .past .entry[data-tone],
+      .record.done,
       .timeline-event.done {
-        --tone-bg: #f2f3f5;
-        --tone-ink: #5e6775;
-        --tone-dot: #9ca6b4;
-        --tone-edge: #c3c9d1;
+        color: color-mix(in srgb, var(--tone-ink), var(--paper) 20%);
       }
       .timeline-all-day {
         display: grid;
@@ -556,6 +572,7 @@
       .timeline-track {
         --time-gutter: 72px;
         height: calc(var(--day-minutes) * var(--minute-size) + 16px);
+        margin-block: var(--timeline-before, 0px) var(--timeline-after, 0px);
         position: relative;
         background: var(--paper);
       }
@@ -569,7 +586,7 @@
         position: absolute;
         inset: 0 0 auto 0;
         height: calc(var(--elapsed) * var(--minute-size));
-        background: #f1f3f6;
+        background: #eef0fa66;
       }
       .timeline-rulers,
       .timeline-entries {
@@ -631,7 +648,6 @@
         height: max(24px, calc(var(--duration) * var(--minute-size)));
         padding: 6px 9px 4px 12px;
         border: 0;
-        border-radius: 4px;
         color: var(--tone-ink);
         background: transparent;
         text-align: left;
@@ -646,12 +662,7 @@
         background: var(--tone-bg);
         border: 1px solid var(--tone-edge);
         border-left: 5px solid var(--tone-dot);
-        border-radius: inherit;
         pointer-events: none;
-      }
-      .timeline-event.from-previous,
-      .timeline-event.to-next {
-        border-radius: 3px;
       }
       .timeline-event.from-previous::before {
         border-top: 1px dashed var(--tone-dot);
@@ -712,7 +723,6 @@
         gap: 6px;
         align-items: baseline;
         background: var(--paper);
-        border-radius: 3px;
         padding-inline: 3px;
       }
       .timeline-event.compact .timeline-card-text strong {
@@ -795,9 +805,6 @@
       .schedule-heading {
         min-width: 0;
       }
-      .schedule-heading.past {
-        background: #f2f3f5;
-      }
       .week-track::before {
         content: none;
       }
@@ -858,7 +865,7 @@
         color: var(--accent);
       }
       .schedule-heading.past .schedule-date:not(:hover) {
-        color: #606976;
+        opacity: 0.72;
       }
       .record {
         width: 100%;
@@ -877,9 +884,8 @@
       .record:hover {
         filter: brightness(0.95);
       }
-      .record.done {
-        background: #f1f3f5;
-        color: #566171;
+      .schedule .record {
+        border-radius: 0;
       }
       .record-mark {
         background: var(--tone-bg);
@@ -893,8 +899,8 @@
         flex: none;
       }
       .record.done .record-mark {
-        background: #dce0e7;
-        color: #566171;
+        background: transparent;
+        color: inherit;
       }
       .record strong,
       .record small {
@@ -948,9 +954,45 @@
         color: var(--muted);
         padding: 12px 0;
       }
-      .mobile-nav,
-      .mobile-brand {
+      .calendar-actions {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+      .calendar-actions button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+      }
+      .calendar-actions button:hover {
+        background: #7487ad26;
+      }
+      .calendar-actions svg {
+        width: 23px;
+        height: 23px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.85;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .calendar-actions .add-action {
+        background: #dbe6ff;
+        color: var(--rail);
+      }
+      .calendar-actions .add-action:hover {
+        background: #c8d8ff;
+      }
+      .calendar-actions .sync-monitor,
+      [data-sync-device="monitor"] .calendar-actions .sync-phone {
         display: none;
+      }
+      [data-sync-device="monitor"] .calendar-actions .sync-monitor {
+        display: block;
       }
       dialog {
         width: min(480px, calc(100% - 28px));
@@ -961,6 +1003,10 @@
         color: var(--ink);
         box-shadow: 0 24px 80px #081e2550;
         max-height: calc(100dvh - 30px);
+      }
+      dialog[data-layout="entry"],
+      dialog[data-layout="entry"] :is(button, input, select, textarea, fieldset, .swatch, .swatch-dot, .record-mark) {
+        border-radius: 0;
       }
       dialog::backdrop {
         background: #152e2b66;
@@ -1126,6 +1172,9 @@
         .top {
           flex-wrap: wrap;
         }
+        .top-controls {
+          flex-wrap: wrap;
+        }
       }
       @media (max-width: 680px) {
         .shell {
@@ -1137,23 +1186,17 @@
         main {
           padding: 14px 10px 83px;
         }
-        .mobile-brand {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin: 2px 4px 17px;
-          font-weight: 760;
-          font-size: 17px;
-        }
-        .mobile-brand .brand-icon {
-          width: 29px;
-          height: 29px;
-          border-radius: 9px;
-          font-size: 18px;
-        }
         .top {
           margin: 0 3px 14px;
-          align-items: end;
+          align-items: center;
+          gap: 7px;
+        }
+        .top > h1 {
+          flex: 1;
+          min-width: 0;
+        }
+        .notification-button {
+          flex: none;
         }
         .top-controls {
           width: 100%;
@@ -1173,23 +1216,13 @@
         }
         .month-nav {
           gap: 0;
-          padding: 2px;
         }
-        .month-nav .icon {
-          min-width: 26px;
-          padding: 2px 5px;
-          font-size: 21px;
+        .month-nav .plain-icon {
+          min-width: 38px;
         }
         .control {
           padding: 5px 8px;
           font-size: 12px;
-        }
-        .top-controls .primary {
-          display: none;
-        }
-        .calendar,
-        .schedule {
-          border-radius: 12px;
         }
         .weekday {
           padding: 8px 1px;
@@ -1208,7 +1241,6 @@
           min-width: 21px;
           height: 21px;
           font-size: 11px;
-          border-radius: 6px;
         }
         .cell-items {
           margin-top: 26px;
@@ -1219,7 +1251,6 @@
           font-size: 9px;
           min-height: 18px;
           border-left-width: 3px;
-          border-radius: 3px;
         }
         .entry time {
           display: none;
@@ -1298,42 +1329,20 @@
         .schedule[data-view="week"] .record small {
           font-size: 9px;
         }
-        .mobile-nav {
+        .calendar-actions {
           position: fixed;
           z-index: 4;
           bottom: 0;
           left: 0;
           right: 0;
-          display: flex;
           justify-content: space-around;
-          align-items: center;
-          gap: 3px;
           background: var(--rail);
-          color: white;
+          color: #edf3ff;
           padding: 6px 8px max(6px, env(safe-area-inset-bottom));
           box-shadow: 0 -5px 20px #12392c17;
         }
-        .mobile-nav button {
-          border: 0;
-          background: transparent;
-          color: #e9f9ed;
-          display: grid;
-          justify-items: center;
-          gap: 2px;
-          font-size: 10px;
-          padding: 4px;
-          min-width: 44px;
-          min-height: 42px;
-        }
-        .mobile-nav .nav-icon {
-          font-size: 19px;
-        }
-        .mobile-nav .mobile-add {
-          border-radius: 11px;
-          background: #dbe6ff;
-          color: var(--rail);
-          padding: 3px 14px;
-          font-weight: 750;
+        .calendar-actions button:focus-visible {
+          outline-color: #a9bcff;
         }
         .toast {
           bottom: 65px;
@@ -1360,25 +1369,9 @@
   <body>
     <div class="shell">
       <aside class="rail">
-        <div class="brand"><span aria-hidden="true" class="brand-icon">▦</span>Takvimim</div>
         <nav class="nav" aria-label="Ana menü">
-          <button type="button" class="active" aria-current="page" data-action="calendar">
-            <span class="nav-icon" aria-hidden="true">▦</span> Takvim
-          </button>
           <button type="button" data-action="types">
             <span class="nav-icon" aria-hidden="true">▤</span> Etkinlik tipleri
-          </button>
-          <button type="button" data-action="routines">
-            <span class="nav-icon" aria-hidden="true">↻</span> Rutinlerini gör
-          </button>
-          <button type="button" data-action="sync">
-            <span class="nav-icon" aria-hidden="true">↔</span> Cihaz eşitleme
-          </button>
-          <button type="button" data-action="backup">
-            <span class="nav-icon" aria-hidden="true">⇩</span> JSON yedeği
-          </button>
-          <button type="button" data-action="notifications" hidden>
-            <span class="nav-icon" aria-hidden="true">◷</span> Bildirimler
           </button>
         </nav>
         <section class="filters" aria-labelledby="filters-heading">
@@ -1398,26 +1391,52 @@
         </div>
       </aside>
       <main>
-        <div class="mobile-brand">
-          <span aria-hidden="true" class="brand-icon">▦</span>Takvimim
-          <button type="button" class="control" data-action="notifications" style="margin-left: auto" hidden>
-            Bildirimler
-          </button>
-        </div>
         <header class="top">
           <h1 id="period-title" tabindex="-1"></h1>
+          <button type="button" class="plain-icon notification-button" data-action="notifications" aria-label="Bildirimler" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9M10 21h4"/></svg>
+          </button>
           <div class="top-controls">
             <div class="view-switch" role="group" aria-label="Takvim görünümü">
               <button type="button" data-view-mode="month" aria-pressed="true">Ay</button>
               <button type="button" data-view-mode="week" aria-pressed="false">Hafta</button>
               <button type="button" data-view-mode="day" aria-pressed="false">Gün</button>
             </div>
-            <button type="button" class="control" data-action="today">Bugün</button>
+            <button type="button" class="control now-button" data-action="today">Şimdi</button>
             <div class="month-nav">
-              <button type="button" class="icon" data-action="prev" aria-label="Önceki ay">‹</button>
-              <button type="button" class="icon" data-action="next" aria-label="Sonraki ay">›</button>
+              <button type="button" class="plain-icon" data-action="prev" aria-label="Önceki ay">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+              </button>
+              <button type="button" class="plain-icon" data-action="next" aria-label="Sonraki ay">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+              </button>
             </div>
-            <button type="button" class="primary" data-action="add"><span aria-hidden="true">＋</span>Ekle</button>
+            <nav class="calendar-actions" aria-label="Takvim işlemleri">
+              <button type="button" data-action="calendar" aria-label="Takvim" title="Takvim">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 5h16v15H4zM8 3v4m8-4v4M4 10h16"/>
+                </svg>
+              </button>
+              <button type="button" data-action="routines" aria-label="Rutinlerini gör" title="Rutinlerini gör">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M10 13.8a3.8 3.8 0 0 0 5.4 0l4-4a3.8 3.8 0 0 0-5.4-5.4l-2 2m2 3.8a3.8 3.8 0 0 0-5.4 0l-4 4a3.8 3.8 0 0 0 5.4 5.4l2-2"/>
+                </svg>
+              </button>
+              <button type="button" class="add-action" data-action="add" aria-label="Ekle" title="Ekle">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+              <button type="button" data-action="sync" aria-label="Cihaz eşitleme" title="Cihaz eşitleme">
+                <svg class="sync-phone" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/>
+                </svg>
+                <svg class="sync-monitor" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M12 16.5V21m-4 0h8"/>
+                </svg>
+              </button>
+              <button type="button" data-action="backup" aria-label="JSON yedeği" title="JSON yedeği">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11m-4-4 4 4 4-4M4 15.5v4h16v-4"/></svg>
+              </button>
+            </nav>
           </div>
         </header>
         <section class="calendar" id="month-view" aria-labelledby="period-title">
@@ -1435,17 +1454,6 @@
         <section class="schedule" id="schedule" aria-labelledby="period-title" hidden></section>
       </main>
     </div>
-    <nav class="mobile-nav" aria-label="Mobil menü">
-      <button type="button" data-action="calendar"><span class="nav-icon" aria-hidden="true">▦</span>Takvim</button>
-      <button type="button" data-action="routines" aria-label="Rutinlerini gör">
-        <span class="nav-icon" aria-hidden="true">↻</span>Rutinler
-      </button>
-      <button type="button" class="mobile-add" data-action="add">
-        <span class="nav-icon" aria-hidden="true">＋</span>Ekle
-      </button>
-      <button type="button" data-action="sync"><span class="nav-icon" aria-hidden="true">↔</span>Eşitle</button>
-      <button type="button" data-action="backup"><span class="nav-icon" aria-hidden="true">⇩</span>Yedek</button>
-    </nav>
     <dialog id="dialog" aria-labelledby="dialog-title">
       <div class="dialog-head">
         <div>

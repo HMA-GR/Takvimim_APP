@@ -20,8 +20,9 @@ let sequence = 0;
 
 const labels = { event: "Etkinlik", holiday: "Resmi tatil", important: "Önemli Gün" };
 const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
+const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long" });
 const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long" });
+const weekDateFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long" });
 const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
 const weekdayFormat = new Intl.DateTimeFormat("tr-TR", { weekday: "short" });
 const viewLabels = { month: "ay", week: "hafta", day: "gün" };
@@ -281,6 +282,9 @@ function persist() {
 }
 
 async function start() {
+  const androidLayout = Platform.kind === "android" || (isPreview && previewParams.get("cihaz") === "android");
+  document.documentElement.dataset.syncDevice = androidLayout ? "monitor" : "phone";
+  document.querySelector('[data-action="notifications"]').hidden = Platform.kind === "windows";
   if (showcase) {
     render();
     return;
@@ -308,9 +312,6 @@ async function start() {
   }
   document.title = "Takvimim";
   storageStatus.textContent = "Yerel takvim";
-  for (const button of document.querySelectorAll('[data-action="notifications"]')) {
-    button.hidden = Platform.kind !== "android";
-  }
   stored = await Platform.call("load");
   working = stored.calendar;
   putLists(working);
@@ -452,11 +453,27 @@ function scheduleRecord(record, date, now) {
     ${record.location ? `<small>${escapeText(record.location)}</small>` : ""}</span>
     <span class="arrow" aria-hidden="true">›</span></button>`;
 }
-function chooseView(next, focus = false) {
+function chooseView(next, focus = false, now) {
   view = next;
-  render();
+  render(now);
   if (focus) periodTitle.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+}
+function showNow() {
+  const now = new Date();
+  selected = midnight(now);
+  chooseView("day", true, now);
+
+  const scroller = schedule.querySelector(".timeline-scroll");
+  const track = scroller.querySelector(".timeline-track");
+  const marker = track.querySelector(".timeline-now");
+  const target = marker.offsetTop - scroller.clientHeight / 2;
+  // Give the marker room to reach the center even near either end of the day.
+  const before = Math.max(0, -target);
+  const after = Math.max(0, target + scroller.clientHeight - track.offsetHeight);
+  scroller.style.setProperty("--timeline-before", before + "px");
+  scroller.style.setProperty("--timeline-after", after + "px");
+  scroller.scrollTop = target + before;
 }
 const minuteMs = 60000;
 const minuteSize = 1.2;
@@ -566,6 +583,7 @@ function renderDay(now) {
       </div>
     </div>`;
   const scroller = schedule.querySelector(".timeline-scroll");
+  if (oldOffset !== null) scroller.style.cssText = previous.style.cssText;
   const firstMinute = blocks[0]?.start ?? (today ? nowMinute : 480);
   scroller.scrollTop = oldOffset ?? Math.max(0, (Math.floor(firstMinute / 60) * 60 - 30) * minuteSize);
 }
@@ -608,8 +626,7 @@ function renderWeek(now) {
   });
 
   schedule.dataset.view = "week";
-  periodTitle.textContent =
-    shortDate.format(first) + " – " + shortDate.format(dates.at(-1)) + " " + dates.at(-1).getFullYear();
+  periodTitle.textContent = weekDateFormat.format(first) + " – " + weekDateFormat.format(dates.at(-1));
   const headings = columns.map(({ date, isToday, specialDays }) => `<div class="schedule-heading ${date < today ? "past" : ""}">
     <button type="button" class="schedule-date" data-date="${formatDate(date)}" aria-label="${dayFormat.format(date)}"
       ${isToday ? 'aria-current="date"' : ""}>${weekdayFormat.format(date)} ${date.getDate()}</button>
@@ -633,8 +650,7 @@ function renderWeek(now) {
   const firstMinute = columns.find(({ date }) => sameDay(date, selected))?.blocks[0]?.start ?? 480;
   scroller.scrollTop = oldOffset ?? Math.max(0, (Math.floor(firstMinute / 60) * 60 - 30) * minuteSize);
 }
-function render() {
-  const now = new Date();
+function render(now = new Date()) {
   monthView.hidden = view !== "month";
   schedule.hidden = view === "month";
   for (const button of document.querySelectorAll("[data-view-mode]")) {
@@ -667,7 +683,8 @@ function announce(message) {
     toast.hidden = true;
   }, 3400);
 }
-function showDialog(title, subtitle, contents) {
+function showDialog(title, subtitle, contents, layout = "") {
+  dialog.dataset.layout = layout;
   document.querySelector("#dialog-title").textContent = title;
   document.querySelector("#dialog-subtitle").textContent = subtitle;
   dialogBody.innerHTML = contents;
@@ -687,6 +704,7 @@ function openAddMenu() {
     ${sheetRow("Etkinlik", "Yeni etkinlik veya kayıtlı tip", 'data-action="events"', "mint", "◷")}
     ${sheetRow("Resmi tatil", "", 'data-action="holiday"', "peach", "⚑")}
     ${sheetRow("Önemli Gün", "", 'data-action="important"', "sun", "★")}</div>`,
+    "entry",
   );
 }
 function openEventMenu() {
@@ -699,6 +717,7 @@ function openEventMenu() {
     <h3 class="section-title">Kayıtlı etkinlik tipleri</h3><div class="sheet-list">
     ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-preset="${type.id}"`, type.tone, "◷")).join("") || '<p class="note">Henüz kayıtlı tip yok.</p>'}</div>
     <button type="button" class="text-button" data-action="types">Etkinlik tiplerini düzenle</button>`,
+    "entry",
   );
 }
 function openTypes() {
@@ -774,6 +793,7 @@ function openRoutineEdit(existing) {
     <label>Not<textarea name="note" rows="2" maxlength="500">${escapeText(routine.note)}</textarea></label>
     <div class="actions">${existing ? `<button type="button" class="danger" data-confirm-routine="${routine.id}">Rutini sil</button>` : ""}
     <button type="submit" class="primary">Kaydet</button></div></form>`,
+    "entry",
   );
 }
 function colorPicker(tone) {
@@ -813,6 +833,7 @@ function openTypeEdit(existing) {
     <label>Tip adı<input name="title" maxlength="80" required value="${escapeText(type.title)}"></label>${locationField(type.location)}${clockFields(type)}
     <div class="actions">${existing ? `<button type="button" class="danger" data-delete-type="${type.id}">Tipi sil</button>` : ""}
     <button type="submit" class="primary">Kaydet</button></div></form>`,
+    "entry",
   );
 }
 function openRecordEdit(kind, existing) {
@@ -845,6 +866,7 @@ ${kind === "important" ? `<label>Hatırlatma saati<input name="remindTime" type=
     ${kind === "event" && existing ? '<button type="button" class="text-button" data-action="day-records">Bu tarihe ayrı gün kaydı ekle</button>' : ""}
     <div class="actions">${existing ? `<button type="button" class="danger" data-delete-record="${existing.id}">Sil</button>` : ""}
     <button type="submit" class="primary">Kaydet</button></div></form>`,
+    "entry",
   );
 }
 let importedBackup;
@@ -933,6 +955,10 @@ async function changePairing(data) {
 }
 
 async function showNotifications() {
+  if (isPreview) {
+    showDialog("Bildirimler", "Bildirim izinlerini Takvimim’in Android uygulamasında yönetebilirsin.", "");
+    return;
+  }
   const status = await Platform.call("notificationStatus");
   showDialog(
     "Bildirimler",
@@ -1190,7 +1216,7 @@ document.addEventListener("click", (event) => {
       chooseView("month");
       break;
     case "today":
-      selectDay(midnight(new Date()));
+      showNow();
       break;
     case "prev":
       navigate(-1);
@@ -1228,6 +1254,7 @@ document.addEventListener("click", (event) => {
         `<div class="sheet-list">
   ${sheetRow("Resmi tatil", "", 'data-action="holiday"', "peach", "⚑")}
   ${sheetRow("Önemli Gün", "", 'data-action="important"', "sun", "★")}</div>`,
+        "entry",
       );
       break;
     case "sync":
@@ -1294,7 +1321,6 @@ dialog.addEventListener("click", (event) => {
 });
 start().catch((error) => {
   document.querySelector(".shell").inert = true;
-  document.querySelector(".mobile-nav").inert = true;
   showDialog(
     "Takvim açılamadı",
     error.message,
