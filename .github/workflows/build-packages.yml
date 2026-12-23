@@ -1,0 +1,75 @@
+name: Takvimim Android ve Windows paketleri
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Kaynak kodunu al
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Java 21 hazırla
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Android SDK bileşenlerini yükle
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: İmzalı Android APK üret
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?ANDROID_KEYSTORE_BASE64 eksik.}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD eksik.}"
+          umask 077
+          signing_dir="$(mktemp -d "$RUNNER_TEMP/takvimim-signing.XXXXXX")"
+          trap 'rm -rf -- "$signing_dir"' EXIT
+
+          export TAKVIM_ANDROID_KEYSTORE="$signing_dir/keystore"
+          export TAKVIM_ANDROID_KS_PASSWORD_FILE="$signing_dir/password"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$TAKVIM_ANDROID_KEYSTORE"
+          printf '%s\n' "$ANDROID_KEYSTORE_PASSWORD" > "$TAKVIM_ANDROID_KS_PASSWORD_FILE"
+          bash scripts/build-android.sh
+      - name: Android paketini ekle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Takvimim-Android
+          path: dist/Takvimim-*-android.apk
+          if-no-files-found: error
+
+  windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Kaynak kodunu al
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Node.js hazırla
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Windows x64 ZIP üret ve doğrula
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: |
+          npm ci
+          npm test
+          npm run build:windows
+          unzip -tq dist/Takvimim-*-windows-x64.zip
+      - name: Windows paketini ekle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Takvimim-Windows-x64
+          path: dist/Takvimim-*-windows-x64.zip
+          if-no-files-found: error

@@ -58,6 +58,12 @@ npm test
 
 Hazır APK, Windows ZIP ve bunların SHA-256 değerlerini içeren `SHA256SUMS.txt` dosyası aynı etiketin GitHub sürüm sayfasındadır. Kurulum dosyaları sürümün arayüzünü ve işlevlerini içerir. Kişisel takvim kayıtlarını taşımak için uygulamadaki **JSON yedeği** menüsünden dışa aktarım yap ve dosyayı kendi yedekleme alanında sakla.
 
+### GitHub Actions ile paket üretme
+
+Kod değişikliklerini GitHub'a gönderdikten sonra **Actions → Takvimim Android ve Windows paketleri → Run workflow** yolunu izle. Tamamlanan çalışmanın **Artifacts** bölümünden `Takvimim-Android` ve `Takvimim-Windows-x64` paketlerini indir. Kalıcı indirme bağlantısı için dosyaları GitHub Releases'daki ilgili sürüme ekle.
+
+Android işi `ANDROID_KEYSTORE_BASE64` ve `ANDROID_KEYSTORE_PASSWORD` adlı depo secret'larını kullanır. Anahtar takma adı `takvimim` olmalıdır. Windows işi bu değerlere ihtiyaç duymaz. Kurulu bir Android sürümünü güncellemek için aynı imza anahtarını kullan, `android/AndroidManifest.xml` dosyasındaki `versionCode` değerini artır ve `versionName` değerini güncelle. Windows paketinin sürümü için `package.json` ve `package-lock.json` değerlerini birlikte güncellemek üzere `npm version <sürüm> --no-git-tag-version` komutunu kullanabilirsin.
+
 ### Geliştirme
 
 Node.js 22 veya sonrası gerekir.
