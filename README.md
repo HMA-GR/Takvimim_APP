@@ -41,6 +41,19 @@ Windows’ta eşitleme oturumunu durdurabilir veya uygulamayı kapatabilirsin. S
 
 Proje kararları için [ilk sürüm planına](PLAN.md), tasarım araştırması için [karşılaştırma raporuna](TAKVIM_ARASTIRMASI.md) bakabilirsin.
 
+### Bir sürümü yeniden kullanma
+
+GitHub’da her sürüm etiketi, o sürümün kaynak kodunu ve bağımlılık kilidini sabitler. Örneğin 1.3.0 için depoyu etiketten klonlayıp aşağıdaki platforma özel derleme adımlarını kullan.
+
+```sh
+git clone --branch v1.3.0 https://github.com/HMA-GR/Takvimim_APP.git
+cd Takvimim_APP
+npm ci
+npm test
+```
+
+Hazır APK, Windows ZIP ve bunların SHA-256 değerlerini içeren `SHA256SUMS.txt` dosyası aynı etiketin GitHub sürüm sayfasındadır. Kurulum dosyaları sürümün arayüzünü ve işlevlerini içerir. Kişisel takvim kayıtlarını taşımak için uygulamadaki **JSON yedeği** menüsünden dışa aktarım yap ve dosyayı kendi yedekleme alanında sakla.
+
 ### Geliştirme
 
 Node.js 22 veya sonrası gerekir.
@@ -71,3 +84,5 @@ export TAKVIM_ANDROID_KS_PASSWORD_FILE=/secure/path/password-file
 ```
 
 Android, kurulu APK’yı güncellerken aynı yayın imzasını ve artan `versionCode` değerini ister. Yayın imzasını ve parolasını Git dışında, erişimi kısıtlı bir depoda sakla. Windows ve Android çıktıları `dist/` dizinine yazılır.
+
+APK imzasını Android SDK’daki `apksigner verify --print-certs` komutuyla denetleyebilirsin. Yeni APK’nın sertifika SHA-256 değeri, GitHub’dan indirilen önceki APK’nın sertifika değeriyle aynı olmalı. Derleme varsayılan olarak `takvimim` anahtar takma adını kullanır. Farklı bir takma ad için `TAKVIM_ANDROID_KEY_ALIAS` ayarını seç. Build Tools dizini varsayılan konumdan farklıysa `ANDROID_BUILD_TOOLS` ayarını kullan.
