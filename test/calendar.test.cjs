@@ -81,6 +81,19 @@ test("dated reminders survive backups and merges while old relative reminders st
   assert.equal(Data.values(Data.validate(withType), "types")[0].reminder, type.reminder);
 });
 
+test("event completion survives backup, sync and a later edit without losing the chosen tone", () => {
+  const legacy = change(Data.empty(), "phone", [record()]);
+  const completed = change(legacy, "phone", [{ ...record(), completed: true }]);
+  assert.equal(completed.version, 3);
+  const merged = Data.merge(legacy, Data.parse(JSON.stringify(completed)), "windows").calendar;
+  const event = Data.values(merged, "records")[0];
+  assert.equal(event.completed, true);
+  assert.equal(event.tone, "mint");
+  const edited = change(merged, "windows", [{ ...event, tone: "purple" }]);
+  assert.equal(Data.values(Data.validate(edited), "records")[0].completed, true);
+  assert.equal(edited.version, 3);
+});
+
 test("TLS pairing rejects another key, and stale revisions cannot overwrite a newer file", async (t) => {
   const root = await fs.mkdtemp(path.join(tmpdir(), "takvimim-test-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));

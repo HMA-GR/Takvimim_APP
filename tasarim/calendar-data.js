@@ -109,6 +109,7 @@
         /^(0|[1-9]\d*)$/.test(item.reminder) && Number(item.reminder) <= Number.MAX_SAFE_INTEGER / 60000),
     );
     item.atEnd = value.atEnd === true;
+    if (collection === "records" && value.completed === true) item.completed = true;
     return item;
   }
 
@@ -117,7 +118,7 @@
   }
 
   function validate(input) {
-    requireValue(object(input) && input.format === "takvimim" && (input.version === 1 || input.version === 2));
+    requireValue(object(input) && input.format === "takvimim" && [1, 2, 3].includes(input.version));
     const result = empty(input.version);
     for (const collection of COLLECTIONS) {
       requireValue(Array.isArray(input[collection]));
@@ -137,7 +138,10 @@
         );
         const value = entry.value === null ? null : normalizeItem(collection, entry.value);
         requireValue(value === null || value.id === entry.id);
-        if (value?.reminderAt || (collection === "types" && value && !REMINDERS.has(value.reminder))) result.version = 2;
+        if (value?.completed) result.version = 3;
+        if (value?.reminderAt || (collection === "types" && value && !REMINDERS.has(value.reminder))) {
+          result.version = Math.max(result.version, 2);
+        }
         result[collection].push({ id: entry.id, clock: Object.fromEntries(revisions), value });
         ids.add(entry.id);
       }
@@ -172,7 +176,8 @@
   function applyChanges(previous, lists, replica) {
     const hasCustomReminder = lists.records.some((record) => record.reminderAt != null) ||
       lists.types.some((type) => !REMINDERS.has(type.reminder ?? ""));
-    const updated = empty(hasCustomReminder ? 2 : previous.version);
+    const hasCompletedEvent = lists.records.some((record) => record.completed);
+    const updated = empty(Math.max(previous.version, hasCompletedEvent ? 3 : hasCustomReminder ? 2 : 1));
     for (const collection of COLLECTIONS) {
       const old = new Map(previous[collection].map((entry) => [entry.id, entry]));
       const next = new Map(lists[collection].map((item) => [item.id, normalizeItem(collection, item)]));

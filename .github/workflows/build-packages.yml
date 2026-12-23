@@ -2,6 +2,10 @@ name: Takvimim Android ve Windows paketleri
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Paketlerin ekleneceği GitHub sürüm taslağı (isteğe bağlı)
+        type: string
 
 permissions:
   contents: read
@@ -75,3 +79,34 @@ jobs:
           name: Takvimim-Windows-x64
           path: dist/Takvimim-*-windows-x64.zip
           if-no-files-found: error
+
+  attach-release:
+    if: inputs.release_tag != ''
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Paketleri derleme çıktısından al
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: Takvimim-*
+          merge-multiple: true
+          path: release
+      - name: Paketleri sürüm taslağına ekle
+        shell: bash
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF" = "refs/tags/$RELEASE_TAG"
+          test "$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          version="${RELEASE_TAG#v}"
+          apk="Takvimim-$version-android.apk"
+          windows="Takvimim-$version-windows-x64.zip"
+          sha256sum "$apk" "$windows" > SHA256SUMS.txt
+          gh release upload "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" "$apk" "$windows" SHA256SUMS.txt

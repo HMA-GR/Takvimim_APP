@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
 
@@ -25,6 +26,7 @@ import java.util.List;
 
 final class CalendarAlarms {
     static final String ALARM = "tr.takvimim.app.CALENDAR_ALARM";
+    static final String COMPLETE = "tr.takvimim.app.COMPLETE_EVENT";
     private static final String EVENT = "events";
     private static final String ROUTINE = "routines";
     private static final long DAY = 86400000;
@@ -35,14 +37,16 @@ final class CalendarAlarms {
         final String title;
         final String body;
         final String channel;
+        final boolean canComplete;
 
-        Notice(long when, JSONObject item, String body, String channel) throws Exception {
+        Notice(long when, JSONObject item, String body, String channel, boolean canComplete) throws Exception {
             this.when = when;
             this.id = item.getString("id");
             this.title = item.getString("title");
             String location = item.optString("location", "");
             this.body = location.isEmpty() ? body : body + " · " + location;
             this.channel = channel;
+            this.canComplete = canComplete;
         }
     }
 
@@ -70,7 +74,7 @@ final class CalendarAlarms {
 
     private static void add(List<Notice> notices, long when, long from, Long until, JSONObject item,
                             String body, String channel) throws Exception {
-        if (when >= from && (until == null || when <= until)) notices.add(new Notice(when, item, body, channel));
+        if (when >= from && (until == null || when <= until)) notices.add(new Notice(when, item, body, channel, false));
     }
 
     private static List<Notice> candidates(JSONObject calendar, long from, Long until) throws Exception {
@@ -94,7 +98,10 @@ final class CalendarAlarms {
                     add(result, start - minutes * 60000L, from, until, item,
                             minutes == 0 ? "Etkinlik başlıyor." : "Etkinliğin başlamasına " + minutes + " dk kaldı.", EVENT);
                 }
-                if (item.optBoolean("atEnd")) add(result, end, from, until, item, "Etkinlik sona erdi.", EVENT);
+                if (item.optBoolean("atEnd") && !item.optBoolean("completed")
+                        && end >= from && (until == null || end <= until)) {
+                    result.add(new Notice(end, item, "Etkinlik sona erdi.", EVENT, true));
+                }
             } else if ("important".equals(kind) && !item.optString("remindTime").isEmpty()) {
                 LocalDate original = LocalDate.parse(item.getString("date"));
                 LocalTime time = LocalTime.parse(item.getString("remindTime"));
@@ -193,10 +200,33 @@ final class CalendarAlarms {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         for (Notice notice : candidates(calendar, Math.max(when, now - DAY), now)) {
             int id = (notice.id + notice.when + notice.body).hashCode();
-            manager.notify(id, new Notification.Builder(context, notice.channel)
+            Notification.Builder builder = new Notification.Builder(context, notice.channel)
                     .setSmallIcon(R.drawable.notification_icon).setContentTitle(notice.title)
                     .setContentText(notice.body).setContentIntent(open).setAutoCancel(true)
-                    .setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).build());
+                    .setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE);
+            if (notice.canComplete) {
+                Intent intent = new Intent(context, AlarmReceiver.class).setAction(COMPLETE)
+                        .setData(new Uri.Builder().scheme("takvimim").authority("complete")
+                                .appendPath(notice.id).appendPath(Long.toString(notice.when)).build())
+                        .putExtra("id", notice.id).putExtra("when", notice.when).putExtra("notification", id);
+                PendingIntent complete = PendingIntent.getBroadcast(context, 13, intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                builder.addAction(new Notification.Action.Builder(null, "Tamamlandı", complete).build());
+            }
+            manager.notify(id, builder.build());
+        }
+    }
+
+    static void complete(Context context, Intent notification) {
+        String id = notification.getStringExtra("id");
+        if (id == null || !id.matches("[a-zA-Z0-9_-]{1,80}")) return;
+        try {
+            if (new CalendarStore(context).completeEvent(id, notification.getLongExtra("when", 0))) {
+                MainActivity.notifyCalendarChanged();
+            }
+            context.getSystemService(NotificationManager.class).cancel(notification.getIntExtra("notification", 0));
+        } catch (Exception error) {
+            Log.w("Takvimim", "Calendar event could not be completed.", error);
         }
     }
 }

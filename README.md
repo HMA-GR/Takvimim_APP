@@ -4,12 +4,12 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.4.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.4.0)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.5.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.5.0)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.4.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
-| Windows x64 | `Takvimim-1.4.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.5.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
+| Windows x64 | `Takvimim-1.5.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
@@ -18,7 +18,8 @@ Paketleri GitHub Releases sayfasından indir. [Takvimim 1.4.0](https://github.co
 - **Ekle → Etkinlik** altında tek seferlik bir etkinlik oluşturabilir veya kayıtlı bir etkinlik tipini doğrudan seçebilirsin. Etkinliklerde yer, süre, not ve bildirim tercihleri düzenlenebilir.
 - **Etkinlik öncesi bildirim ver** seçeneğini işaretleyip bildirimin tarihini ve saatini seç. Önceki sürümlerde kaydettiğin hatırlatmalar korunur.
 - **Rutin Oluştur** başlangıç günü dahil olmak üzere belirlediğin gün sayısı kadar her gün bir etkinlik gösterir. **Rutinlerini gör** menüsü mevcut rutinleri ve kalan gün sayısını listeler.
-- **Resmi tatil** ve **Önemli Gün** elle eklenir. Her kayıt için yıllık tekrar ayrı seçilir.
+- Türkiye resmî tatilleri takvimde turkuaz renkte otomatik görünür. Yarım günler başlangıç saatiyle gösterilir. **Önemli Gün** elle eklenir ve yıllık tekrar seçilebilir.
+- Yeni etkinliklerin varsayılan rengi kırmızıdır. Kayıt sırasında renk seçebilirsin. Android’de **Bitişte bildir** seçili etkinliğin bildiriminden **Tamamlandı** seçildiğinde etkinlik yeşile döner.
 - **JSON yedeği** ile takvimi bir dosyaya aktarabilirsin. İçe aktarırken birleştirme ya da takvimi tümüyle değiştirme seçeneği vardır. Yedek, yer ve not gibi alanları da içerir.
 - Android’de etkinlik ve rutin bildirimleri ayrı bildirim kanallarıdır. **Tam zamanında bildirim** izni kapalıysa Android bildirimi geciktirebilir. Windows yalnızca takvim verisini gösterir.
 
@@ -31,7 +32,11 @@ Paketleri GitHub Releases sayfasından indir. [Takvimim 1.4.0](https://github.co
 
 Windows’ta eşitleme oturumunu durdurabilir veya uygulamayı kapatabilirsin. Sonraki kullanımda Windows eşitlemesini yeniden başlat. Windows’un yerel IP adresi değişirse telefondaki eşleşmeyi kaldırıp yeni kodla eşleştir. Bağlantı eşleştirilen Windows sertifikası üzerinden TLS kullanır. Eşleştirme kodunu yalnızca eşleştireceğin telefonla paylaş.
 
-Tarihi ve saati özel olarak seçilen bildirimleri eşitlemek için her iki cihazı da 1.4.0 veya üzeri bir sürüme güncelle. Eski JSON yedekleri yeni sürümde açılabilir.
+Tamamlanmış etkinlikleri eşitlemek için her iki cihazı da 1.5.0 veya üzeri bir sürüme güncelle. Eski JSON yedekleri yeni sürümde açılabilir.
+
+### Türkiye resmî tatil verisi
+
+Uygulama, [Python holidays](https://github.com/vacanza/holidays/tree/v0.111) projesinin Türkiye takviminden üretilen 2000–2032 tarih tablosunu içerir. Kaynak, 2429 sayılı Kanun ve Diyanet takvimine referans verir. Liste tam günleri, arefeleri ve 28 Ekim yarım gününü içerir. Uygulama tarihe göre kayıtları gösterir ve çevrimdışı çalışır. Canlı bir internet bağlantısından değişiklik gelmez. Veriyi yeniden üretmek için `holidays==0.111` paketini kurup `python scripts/generate-tr-holidays.py` komutunu çalıştır. Kaynak yeni yılları doğruladığında paket sürümünü ve tarih aralığını güncelle.
 
 ## Kaynak kod
 
@@ -47,10 +52,10 @@ Proje kararları için [ilk sürüm planına](PLAN.md), tasarım araştırması 
 
 ### Bir sürümü yeniden kullanma
 
-GitHub’da her sürüm etiketi, o sürümün kaynak kodunu ve bağımlılık kilidini sabitler. Örneğin 1.4.0 için depoyu etiketten klonlayıp aşağıdaki platforma özel derleme adımlarını kullan.
+GitHub’da her sürüm etiketi, o sürümün kaynak kodunu ve bağımlılık kilidini sabitler. Örneğin 1.5.0 için depoyu etiketten klonlayıp aşağıdaki platforma özel derleme adımlarını kullan.
 
 ```sh
-git clone --branch v1.4.0 https://github.com/HMA-GR/Takvimim_APP.git
+git clone --branch v1.5.0 https://github.com/HMA-GR/Takvimim_APP.git
 cd Takvimim_APP
 npm ci
 npm test

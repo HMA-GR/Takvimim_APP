@@ -12,6 +12,8 @@ public final class AlarmReceiver extends BroadcastReceiver {
                 CalendarAlarms.createChannels(context);
                 if (CalendarAlarms.ALARM.equals(intent.getAction())) {
                     CalendarAlarms.deliver(context, intent.getLongExtra("when", 0));
+                } else if (CalendarAlarms.COMPLETE.equals(intent.getAction())) {
+                    CalendarAlarms.complete(context, intent);
                 } else {
                     CalendarAlarms.schedule(context);
                 }

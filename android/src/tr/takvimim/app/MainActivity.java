@@ -24,6 +24,7 @@ import org.json.JSONTokener;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.HashMap;
@@ -32,6 +33,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
+    private static volatile WeakReference<MainActivity> active = new WeakReference<>(null);
     private static final String PAGE = "https://appassets.androidplatform.net/index.html";
     private static final Map<String, String> ASSETS;
     static {
@@ -39,6 +41,7 @@ public final class MainActivity extends Activity {
         assets.put("/index.html", "text/html");
         assets.put("/calendar-data.js", "text/javascript");
         assets.put("/platform.js", "text/javascript");
+        assets.put("/turkiye-tatilleri.js", "text/javascript");
         assets.put("/app.js", "text/javascript");
         assets.put("/fonts/Ubuntu-Regular.ttf", "font/ttf");
         assets.put("/fonts/Ubuntu-Bold.ttf", "font/ttf");
@@ -64,7 +67,7 @@ public final class MainActivity extends Activity {
         view.getSettings().setAllowContentAccess(false);
         view.getSettings().setSupportMultipleWindows(false);
         view.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        view.setBackgroundColor(Color.rgb(242, 246, 242));
+        view.setBackgroundColor(Color.WHITE);
         view.addJavascriptInterface(new Bridge(), "TakvimAndroid");
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView webView, WebResourceRequest request) {
@@ -89,7 +92,7 @@ public final class MainActivity extends Activity {
             }
         });
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(242, 246, 242));
+        root.setBackgroundColor(Color.WHITE);
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -106,8 +109,23 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        active = new WeakReference<>(this);
         if (store != null) worker.execute(() -> CalendarAlarms.schedule(getApplicationContext()));
         if (view != null) view.evaluateJavascript("window.takvimResume && window.takvimResume()", null);
+    }
+
+    @Override protected void onPause() {
+        if (active.get() == this) active.clear();
+        super.onPause();
+    }
+
+    static void notifyCalendarChanged() {
+        MainActivity activity = active.get();
+        if (activity != null) activity.runOnUiThread(() -> {
+            if (activity.view != null) {
+                activity.view.evaluateJavascript("window.takvimCalendarChanged && window.takvimCalendarChanged()", null);
+            }
+        });
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {

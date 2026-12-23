@@ -19,7 +19,7 @@ version="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$root/android/An
 : "${version:?Set android:versionName in AndroidManifest.xml.}"
 output="$root/dist/Takvimim-$version-android.apk"
 mkdir -p "$work"/{assets/web,java,classes,dex} "$root/dist"
-cp "$root/tasarim/"{index.html,app.js,calendar-data.js,platform.js} "$work/assets/web/"
+cp "$root/tasarim/"{index.html,app.js,calendar-data.js,platform.js,turkiye-tatilleri.js} "$work/assets/web/"
 cp -R "$root/tasarim/fonts" "$work/assets/web/"
 "$build_tools/aapt2" compile --dir "$root/android/res" -o "$work/compiled.zip"
 "$build_tools/aapt2" link -I "$platform" --manifest "$root/android/AndroidManifest.xml" \

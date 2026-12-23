@@ -13,6 +13,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.UUID;
 
 final class CalendarStore {
@@ -55,9 +56,35 @@ final class CalendarStore {
         }
     }
 
+    boolean completeEvent(String id, long expectedEnd) throws Exception {
+        synchronized (LOCK) {
+            JSONObject state = read();
+            JSONObject calendar = state.getJSONObject("calendar");
+            JSONArray records = calendar.getJSONArray("records");
+            for (int index = 0; index < records.length(); index++) {
+                JSONObject entry = records.getJSONObject(index);
+                if (!id.equals(entry.optString("id"))) continue;
+                JSONObject event = entry.optJSONObject("value");
+                if (event == null || !"event".equals(event.optString("kind")) || event.optBoolean("completed")
+                        || !event.optBoolean("atEnd")
+                        || Instant.parse(event.getString("end")).toEpochMilli() != expectedEnd) return false;
+                String replica = state.getString("replica");
+                JSONObject clock = entry.getJSONObject("clock");
+                long counter = clock.optLong(replica, 0);
+                if (counter >= 9007199254740991L) throw new IllegalStateException("Takvim sürüm sınırına ulaştı.");
+                clock.put(replica, counter + 1);
+                event.put("completed", true);
+                calendar.put("version", 3);
+                write(state);
+                return true;
+            }
+            return false;
+        }
+    }
+
     static void verify(JSONObject calendar) throws Exception {
         int version = calendar.optInt("version");
-        if (!"takvimim".equals(calendar.optString("format")) || (version != 1 && version != 2)
+        if (!"takvimim".equals(calendar.optString("format")) || version < 1 || version > 3
                 || calendar.optJSONArray("types") == null || calendar.optJSONArray("records") == null
                 || calendar.optJSONArray("routines") == null) {
             throw new IllegalArgumentException("Takvim dosyası bu sürümle uyumlu değil.");

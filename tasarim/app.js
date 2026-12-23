@@ -18,7 +18,7 @@ let working;
 let pending = Promise.resolve();
 let sequence = 0;
 
-const labels = { event: "Etkinlik", holiday: "Resmi tatil", important: "Önemli Gün" };
+const labels = { event: "Etkinlik", holiday: "Resmî tatil", important: "Önemli Gün" };
 const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long" });
 const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long" });
@@ -113,7 +113,7 @@ function allDay(date, title, kind, repeat = false) {
     title,
     date: formatDate(date),
     repeat,
-    tone: kind === "holiday" ? "peach" : "sun",
+    tone: kind === "holiday" ? "teal" : "sun",
     note: "",
   };
 }
@@ -316,27 +316,24 @@ async function start() {
   stored = await Platform.call("load");
   working = stored.calendar;
   putLists(working);
-  Platform.onCalendar((state) => {
-    const ticket = sequence;
-    pending
-      .then(() => {
-        if (ticket !== sequence || storageStatus.textContent === "Kaydedilemedi") return;
-        return Platform.call("load").then((latest) => {
-          if (ticket === sequence && latest.revision !== stored.revision) {
-            stored = latest;
-            working = stored.calendar;
-            putLists(working);
-            storageStatus.textContent = "Eşitlendi";
-            lastSync = syncTime();
-            if (dialog.open && document.querySelector("#dialog-title").textContent === "Cihaz eşitleme") {
-              showSync().catch(notifyFailure);
-            }
-            announce("Android ile eşitlendi.");
-          }
-        });
-      })
-      .catch((error) => announce(error.message));
-  });
+  Platform.onCalendar(() => refreshStoredCalendar(true).catch(notifyFailure));
+}
+async function refreshStoredCalendar(synced = false) {
+  if (!stored) return;
+  const ticket = sequence;
+  await pending;
+  if (ticket !== sequence || storageStatus.textContent === "Kaydedilemedi") return;
+  const latest = await Platform.call("load");
+  if (ticket !== sequence || latest.revision === stored.revision) return;
+  stored = latest;
+  working = stored.calendar;
+  putLists(working);
+  storageStatus.textContent = synced ? "Eşitlendi" : "Cihaza kaydedildi";
+  if (synced) {
+    lastSync = syncTime();
+    if (dialog.open && document.querySelector("#dialog-title").textContent === "Cihaz eşitleme") await showSync();
+    announce("Android ile eşitlendi.");
+  }
 }
 function routineEntriesOn(date) {
   const endOfDay = addDays(date, 1);
@@ -363,6 +360,13 @@ function entriesOn(date) {
     if (record.kind === "event") return record.start < endOfDay && record.end > date;
     return record.repeat ? record.date.slice(5) === dateKey.slice(5) : record.date === dateKey;
   });
+  if (!hiddenKinds.has("holiday")) {
+    for (const title of window.TurkiyeTatilleri[dateKey] ?? []) {
+      const name = title.toLocaleLowerCase("tr");
+      if (matching.some((record) => record.kind === "holiday" && record.title.toLocaleLowerCase("tr") === name)) continue;
+      matching.push({ kind: "holiday", date: dateKey, title, automatic: true });
+    }
+  }
   if (!hiddenKinds.has("event")) matching.push(...routineEntriesOn(date));
   return matching.sort((first, second) => {
     if (first.kind !== "event") return second.kind === "event" ? -1 : first.title.localeCompare(second.title, "tr");
@@ -371,8 +375,13 @@ function entriesOn(date) {
   });
 }
 function isPast(record, date, now) {
+  if (record.completed) return false;
   if (record.kind === "event") return record.end <= now;
   return date < midnight(now);
+}
+function displayTone(record) {
+  if (record.completed) return "mint";
+  return record.kind === "holiday" ? "teal" : record.tone;
 }
 function recordIcon(record) {
   if (record.routineId) return "↻";
@@ -393,9 +402,11 @@ function timeRange(record) {
   );
 }
 function recordTarget(record) {
+  if (record.automatic) return 'data-action="holiday-details"';
   return record.routineId ? `data-routine="${record.routineId}"` : `data-record="${record.id}"`;
 }
 function recordPrefix(record, date) {
+  if (record.completed) return "✓ ";
   if (record.routineId || record.kind !== "event") return recordIcon(record) + " ";
   return record.start < date ? "↪︎ " : "";
 }
@@ -404,7 +415,7 @@ function monthEntry(record, date, now) {
   const time = record.kind === "event" ? timeFormat.format(record.start) : "";
   const timeLabel = record.kind === "event" ? timeRange(record) : labels[record.kind];
   return `<button type="button" class="entry ${isPast(record, date, now) ? "done" : ""}"
-    data-tone="${record.tone}" ${recordTarget(record)} data-context="${formatDate(date)}"
+    data-tone="${displayTone(record)}"${record.completed ? " data-completed" : ""} ${recordTarget(record)} data-context="${formatDate(date)}"
     aria-label="${title}, ${dayFormat.format(date)}, ${timeLabel}" title="${title} · ${timeLabel}">
     <span class="entry-title">${recordPrefix(record, date)}${title}</span>
     ${time && record.start >= date ? `<time>${time}</time>` : ""}
@@ -448,7 +459,7 @@ function scheduleRecord(record, date, now) {
   const summary =
     record.kind === "event" ? timeRange(record) : labels[record.kind] + (record.repeat ? " · Her yıl" : "");
   return `<button type="button" class="record ${isPast(record, date, now) ? "done" : ""}"
-    data-tone="${record.tone}" ${recordTarget(record)} data-context="${formatDate(date)}">
+    data-tone="${displayTone(record)}" ${recordTarget(record)} data-context="${formatDate(date)}">
     <span class="record-mark" aria-hidden="true">${recordIcon(record)}</span>
     <span><strong>${escapeText(record.title)}</strong><small>${summary}</small>
     ${record.location ? `<small>${escapeText(record.location)}</small>` : ""}</span>
@@ -532,16 +543,17 @@ function timelineBlock(block, date, nextDate, now) {
     .join(" · ");
   const status = continuation ? " · " + continuation : "";
   const visibleEndAt = Math.min(record.end, nextDate);
-  const past = visibleEndAt <= now;
+  const past = !record.completed && visibleEndAt <= now;
   return `<button type="button"
     class="timeline-event ${past ? "done" : ""} ${end - start < shortBlockMinutes ? "compact" : ""}
       ${end - start < 44 ? "single-line" : ""}
       ${continuesIn ? "from-previous" : ""} ${continuesOut ? "to-next" : ""}"
-    data-tone="${record.tone}" ${recordTarget(record)} data-context="${formatDate(date)}" data-end-at="${visibleEndAt}"
+    data-tone="${displayTone(record)}" ${recordTarget(record)} data-context="${formatDate(date)}"
+    ${record.completed ? "data-completed" : `data-end-at="${visibleEndAt}"`}
     style="--start: ${start}; --duration: ${end - start}; --column-left: ${(column / columns) * 100}%; --column-width: ${100 / columns}%"
     aria-label="${title}, ${timeRange(record)}${status}" title="${title} · ${timeRange(record)}${status}">
     <span class="timeline-card-text">
-      <strong>${record.routineId ? "↻ " : ""}${title}</strong>
+      <strong>${record.completed ? "✓ " : record.routineId ? "↻ " : ""}${title}</strong>
       <span class="timeline-card-time">${visibleStart}–${visibleEnd}${status}</span>
       ${record.location ? `<span class="timeline-location">${escapeText(record.location)}</span>` : ""}
     </span>
@@ -710,8 +722,7 @@ function openAddMenu() {
     "Takvime ekle",
     dayFormat.format(selected),
     `<div class="sheet-list">
-    ${sheetRow("Etkinlik", "Yeni etkinlik veya kayıtlı tip", 'data-action="events"', "mint", "◷")}
-    ${sheetRow("Resmi tatil", "", 'data-action="holiday"', "peach", "⚑")}
+    ${sheetRow("Etkinlik", "Yeni etkinlik veya kayıtlı tip", 'data-action="events"', "red", "◷")}
     ${sheetRow("Önemli Gün", "", 'data-action="important"', "sun", "★")}</div>`,
     "entry",
   );
@@ -721,7 +732,7 @@ function openEventMenu() {
     "Etkinlik Ekle",
     dayFormat.format(selected),
     `<div class="sheet-list">
-    ${sheetRow("Yeni etkinlik", "Saat, süre ve yer", 'data-action="event"', "mint", "＋")}
+    ${sheetRow("Yeni etkinlik", "Saat, süre ve yer", 'data-action="event"', "red", "＋")}
     ${sheetRow("Rutin Oluştur", "Ardışık günlerde tekrarlayan etkinlik", 'data-action="new-routine"', "blue", "↻")}</div>
     <h3 class="section-title">Kayıtlı etkinlik tipleri</h3><div class="sheet-list">
     ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-preset="${type.id}"`, type.tone, "◷")).join("") || '<p class="note">Henüz kayıtlı tip yok.</p>'}</div>
@@ -847,7 +858,7 @@ function clockFields(info) {
 ${colorPicker(info.tone)}`;
 }
 function openTypeEdit(existing) {
-  const type = existing ?? { title: "", time: "09:00", minutes: 60, tone: "mint", reminder: "", atEnd: false };
+  const type = existing ?? { title: "", time: "09:00", minutes: 60, tone: "red", reminder: "", atEnd: false };
   showDialog(
     existing ? "Etkinlik tipini düzenle" : "Yeni etkinlik tipi",
     "",
@@ -862,7 +873,7 @@ function openRecordEdit(kind, existing, time = "09:00") {
   const record = existing ?? {
     title: "",
     kind,
-    tone: "mint",
+    tone: "red",
     time,
     minutes: 60,
     reminder: "",
@@ -1145,7 +1156,10 @@ function saveForm(event) {
   if (existingId) record.id = existingId;
   const index = records.findIndex((item) => item.id === record.id);
   if (index < 0) records.push(record);
-  else records[index] = record;
+  else {
+    if (records[index].completed) record.completed = true;
+    records[index] = record;
+  }
   persist();
   dialog.close();
   selectDay(date);
@@ -1300,16 +1314,18 @@ document.addEventListener("click", (event) => {
       openTypeEdit();
       break;
     case "event":
-    case "holiday":
     case "important":
       openRecordEdit(action);
+      break;
+    case "holiday-details":
+      showDialog("Resmî tatiller", dayFormat.format(parseDate(context)),
+        (window.TurkiyeTatilleri[context] ?? []).map((title) => `<p>${escapeText(title)}</p>`).join(""));
       break;
     case "day-records":
       showDialog(
         "Gün kaydı ekle",
         dayFormat.format(selected),
         `<div class="sheet-list">
-  ${sheetRow("Resmi tatil", "", 'data-action="holiday"', "peach", "⚑")}
   ${sheetRow("Önemli Gün", "", 'data-action="important"', "sun", "★")}</div>`,
         "entry",
       );
@@ -1413,7 +1429,11 @@ window.takvimBack = () => {
 
 window.takvimResume = () => {
   refreshCalendarTime();
+  window.takvimCalendarChanged();
   if (dialog.open && document.querySelector("#dialog-title").textContent === "Bildirimler") {
     showNotifications().catch(notifyFailure);
   }
+};
+window.takvimCalendarChanged = () => {
+  if (Platform.kind === "android") refreshStoredCalendar().catch(notifyFailure);
 };

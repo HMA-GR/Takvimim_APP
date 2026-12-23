@@ -9,7 +9,7 @@ const output = process.argv[2];
 if (!output) throw new Error("Usage: node scripts/build-design-preview.cjs OUTPUT_DIRECTORY");
 
 const template = readFileSync(join(source, "index.html"), "utf8");
-const libraries = ["calendar-data.js", "platform.js", "app.js"];
+const libraries = ["calendar-data.js", "platform.js", "turkiye-tatilleri.js", "app.js"];
 const hashes = [];
 let html = template;
 

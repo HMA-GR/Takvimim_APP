@@ -528,7 +528,7 @@
         --tone-edge: #909db0;
       }
       .entry.done,
-      .past .entry[data-tone],
+      .past .entry[data-tone]:not([data-completed]),
       .record.done,
       .timeline-event.done::before {
         background: color-mix(in srgb, var(--tone-bg), var(--paper) 58%);
@@ -536,7 +536,7 @@
         border-left-color: color-mix(in srgb, var(--tone-dot), var(--paper) 35%);
       }
       .entry.done,
-      .past .entry[data-tone],
+      .past .entry[data-tone]:not([data-completed]),
       .record.done,
       .timeline-event.done {
         color: color-mix(in srgb, var(--tone-ink), var(--paper) 20%);
@@ -1399,7 +1399,7 @@
             <i class="filter-dot" style="--dot: #83c5a4"></i>Etkinlikler
           </button>
           <button type="button" data-filter="holiday" aria-pressed="true">
-            <i class="filter-dot" style="--dot: #eab189"></i>Resmi tatil
+            <i class="filter-dot" style="--dot: #73c6be"></i>Resmî tatil
           </button>
           <button type="button" data-filter="important" aria-pressed="true">
             <i class="filter-dot" style="--dot: #dab665"></i>Önemli Gün
@@ -1486,6 +1486,7 @@
     <div class="toast" id="toast" role="status" hidden></div>
     <script src="calendar-data.js" defer></script>
     <script src="platform.js" defer></script>
+    <script src="turkiye-tatilleri.js" defer></script>
     <script src="app.js" defer></script>
   </body>
 </html>
