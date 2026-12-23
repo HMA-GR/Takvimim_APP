@@ -102,6 +102,12 @@
         item.reminderAt = instant(value.reminderAt);
         requireValue(Date.parse(item.reminderAt) <= Date.parse(item.start));
       }
+      if (value.remindersAt != null) {
+        requireValue(Array.isArray(value.remindersAt) && value.remindersAt.length > 1 && !item.reminderAt);
+        item.remindersAt = value.remindersAt.map(instant).sort();
+        requireValue(new Set(item.remindersAt).size === item.remindersAt.length &&
+          item.remindersAt.every((when) => Date.parse(when) <= Date.parse(item.start)));
+      }
     }
     item.reminder = value.reminder ?? "";
     requireValue(
@@ -118,7 +124,7 @@
   }
 
   function validate(input) {
-    requireValue(object(input) && input.format === "takvimim" && [1, 2, 3].includes(input.version));
+    requireValue(object(input) && input.format === "takvimim" && [1, 2, 3, 4].includes(input.version));
     const result = empty(input.version);
     for (const collection of COLLECTIONS) {
       requireValue(Array.isArray(input[collection]));
@@ -138,7 +144,8 @@
         );
         const value = entry.value === null ? null : normalizeItem(collection, entry.value);
         requireValue(value === null || value.id === entry.id);
-        if (value?.completed) result.version = 3;
+        if (value?.remindersAt) result.version = 4;
+        if (value?.completed) result.version = Math.max(result.version, 3);
         if (value?.reminderAt || (collection === "types" && value && !REMINDERS.has(value.reminder))) {
           result.version = Math.max(result.version, 2);
         }
@@ -177,7 +184,8 @@
     const hasCustomReminder = lists.records.some((record) => record.reminderAt != null) ||
       lists.types.some((type) => !REMINDERS.has(type.reminder ?? ""));
     const hasCompletedEvent = lists.records.some((record) => record.completed);
-    const updated = empty(Math.max(previous.version, hasCompletedEvent ? 3 : hasCustomReminder ? 2 : 1));
+    const hasMultipleReminders = lists.records.some((record) => record.remindersAt != null);
+    const updated = empty(Math.max(previous.version, hasMultipleReminders ? 4 : hasCompletedEvent ? 3 : hasCustomReminder ? 2 : 1));
     for (const collection of COLLECTIONS) {
       const old = new Map(previous[collection].map((entry) => [entry.id, entry]));
       const next = new Map(lists[collection].map((item) => [item.id, normalizeItem(collection, item)]));

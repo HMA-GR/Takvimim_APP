@@ -74,7 +74,7 @@ final class CalendarStore {
                 if (counter >= 9007199254740991L) throw new IllegalStateException("Takvim sürüm sınırına ulaştı.");
                 clock.put(replica, counter + 1);
                 event.put("completed", true);
-                calendar.put("version", 3);
+                calendar.put("version", Math.max(calendar.getInt("version"), 3));
                 write(state);
                 return true;
             }
@@ -84,7 +84,7 @@ final class CalendarStore {
 
     static void verify(JSONObject calendar) throws Exception {
         int version = calendar.optInt("version");
-        if (!"takvimim".equals(calendar.optString("format")) || version < 1 || version > 3
+        if (!"takvimim".equals(calendar.optString("format")) || version < 1 || version > 4
                 || calendar.optJSONArray("types") == null || calendar.optJSONArray("records") == null
                 || calendar.optJSONArray("routines") == null) {
             throw new IllegalArgumentException("Takvim dosyası bu sürümle uyumlu değil.");

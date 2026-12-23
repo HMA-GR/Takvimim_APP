@@ -1085,6 +1085,52 @@
         margin: 13px 0 6px;
         font-weight: 750;
       }
+      .batch-header,
+      .batch-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .batch-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 3px;
+        text-align: center;
+        margin-block: 10px 16px;
+      }
+      .batch-grid span {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .batch-grid button {
+        min-height: 38px;
+        padding: 0;
+        border: 1px solid var(--line);
+        background: var(--paper);
+      }
+      .batch-grid button[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--paper);
+      }
+      .batch-actions output {
+        font-size: 13px;
+      }
+      .batch-actions button:disabled {
+        opacity: 0.5;
+      }
+      .reminder-rows {
+        display: grid;
+        gap: 9px;
+        margin-bottom: 9px;
+      }
+      .reminder-row {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+        align-items: end;
+        gap: 6px;
+      }
       form.fields {
         display: grid;
         gap: 12px;

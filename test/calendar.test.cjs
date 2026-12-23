@@ -94,6 +94,21 @@ test("event completion survives backup, sync and a later edit without losing the
   assert.equal(edited.version, 3);
 });
 
+test("multiple before-event reminders round-trip independently of the end notification", () => {
+  const legacy = change(Data.empty(), "phone", [record()]);
+  const times = ["2026-12-19T18:00:00.000Z", "2026-12-20T09:45:00.000Z"];
+  const input = { ...record(), completed: true, reminder: "", remindersAt: [...times].reverse() };
+  const backup = Data.parse(JSON.stringify(change(legacy, "phone", [input])));
+  const merged = Data.merge(legacy, backup, "windows").calendar;
+  assert.equal(merged.version, 4);
+  assert.deepEqual(Data.values(merged, "records")[0].remindersAt, times);
+  assert.equal(Data.values(merged, "records")[0].atEnd, true);
+  const single = change(merged, "windows", [{ ...record(), reminderAt: times[0] }]);
+  assert.equal(single.version, 4);
+  assert.throws(() => change(merged, "phone", [{ ...input, remindersAt: [times[0], times[0]] }]), /geçersiz/);
+  assert.throws(() => change(merged, "phone", [{ ...input, remindersAt: [times[0], "2026-12-20T10:01:00Z"] }]), /geçersiz/);
+});
+
 test("TLS pairing rejects another key, and stale revisions cannot overwrite a newer file", async (t) => {
   const root = await fs.mkdtemp(path.join(tmpdir(), "takvimim-test-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));

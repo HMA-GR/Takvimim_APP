@@ -21,6 +21,7 @@ let sequence = 0;
 const labels = { event: "Etkinlik", holiday: "Resmî tatil", important: "Önemli Gün" };
 const timeFormat = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long" });
+const batchMonthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
 const dayFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long" });
 const weekDateFormat = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long" });
 const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
@@ -736,9 +737,67 @@ function openEventMenu() {
     ${sheetRow("Rutin Oluştur", "Ardışık günlerde tekrarlayan etkinlik", 'data-action="new-routine"', "blue", "↻")}</div>
     <h3 class="section-title">Kayıtlı etkinlik tipleri</h3><div class="sheet-list">
     ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-preset="${type.id}"`, type.tone, "◷")).join("") || '<p class="note">Henüz kayıtlı tip yok.</p>'}</div>
+    ${types.length ? '<button type="button" class="control" data-action="batch-presets">Birden çok güne ekle</button>' : ""}
     <button type="button" class="text-button" data-action="types">Etkinlik tiplerini düzenle</button>`,
     "entry",
   );
+}
+let batchPreset;
+
+function openBatchPresets() {
+  showDialog("Birden çok güne ekle", "Etkinlik tipini seç.",
+    `<div class="sheet-list">${types.map((type) => sheetRow(type.title,
+      type.time + " · " + duration(type.minutes), `data-batch-type="${type.id}"`, type.tone, "◷")).join("")}</div>`,
+    "entry",
+  );
+}
+function renderBatchDates(focusSelector) {
+  const { month, days, type } = batchPreset;
+  const blanks = (month.getDay() + 6) % 7;
+  const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const buttons = Array.from({ length: count }, (_, index) => {
+    const date = addDays(month, index);
+    const key = formatDate(date);
+    return `<button type="button" data-batch-date="${key}" aria-label="${dayFormat.format(date)}"
+      aria-pressed="${days.has(key)}">${date.getDate()}</button>`;
+  }).join("");
+  showDialog("Tarihleri seç", type.title + " · " + type.time + " · " + duration(type.minutes),
+    `<div class="batch-header">
+      <button type="button" class="icon" data-action="batch-prev" aria-label="Önceki ay">‹</button>
+      <h3>${batchMonthFormat.format(month)}</h3>
+      <button type="button" class="icon" data-action="batch-next" aria-label="Sonraki ay">›</button>
+    </div>
+    <div class="batch-grid" role="group" aria-label="Etkinlik tarihleri">
+      ${["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"].map((name) => `<span aria-hidden="true">${name}</span>`).join("")}
+      ${'<span aria-hidden="true"></span>'.repeat(blanks)}${buttons}
+    </div>
+    <div class="actions batch-actions"><output>${days.size} tarih seçildi</output>
+      <button type="button" class="primary" data-action="batch-save" ${days.size ? "" : "disabled"}>Seçili günlere ekle</button>
+    </div>`, "entry",
+  );
+  if (focusSelector) dialogBody.querySelector(focusSelector)?.focus();
+}
+function addPresetDates(type, dates) {
+  const entries = [];
+  for (const date of dates) {
+    const entry = timed(date, type, { reminder: "" });
+    if (type.reminder) {
+      const when = new Date(entry.start.getTime() - Number(type.reminder) * minuteMs);
+      if (!Number.isFinite(when.getTime())) {
+        announce("Etkinlik tipi için daha kısa bir bildirim süresi gir.");
+        return;
+      }
+      entry.reminderAt = when.toISOString();
+    }
+    entries.push(entry);
+  }
+  records.push(...entries);
+  persist();
+  hiddenKinds.delete("event");
+  document.querySelector('[data-filter="event"]').setAttribute("aria-pressed", "true");
+  dialog.close();
+  render();
+  announce(entries.length === 1 ? type.title + " eklendi." : `${type.title}, ${entries.length} güne eklendi.`);
 }
 function openTypes() {
   showDialog(
@@ -844,13 +903,21 @@ function eventReminder(record) {
     : record.reminder === "" || record.reminder == null
       ? null
       : new Date(start.getTime() - Number(record.reminder) * minuteMs);
-  return `<label class="check"><input name="reminderEnabled" type="checkbox" ${reminder ? "checked" : ""}>
+  const reminders = record.remindersAt?.map((value) => new Date(value)) ?? (reminder ? [reminder] : []);
+  return `<label class="check"><input name="reminderEnabled" type="checkbox" ${reminders.length ? "checked" : ""}>
     Etkinlik öncesi bildirim ver</label>
-    <fieldset data-reminder-fields ${reminder ? "" : "hidden disabled"}>
-      <legend>Bildirim zamanı</legend>
-      <div class="field-pair"><label>Bildirim tarihi<input type="date" name="reminderDate" value="${reminder ? formatDate(reminder) : ""}" required></label>
-      <label>Bildirim saati<input type="time" name="reminderTime" value="${reminder ? timeFormat.format(reminder) : ""}" required></label></div>
+    <fieldset data-reminder-fields ${reminders.length ? "" : "hidden disabled"}>
+      <legend>Bildirim zamanları</legend>
+      <div class="reminder-rows">${reminders.length ? reminders.map(reminderRow).join("") : reminderRow()}</div>
+      <button type="button" class="control" data-action="add-reminder">Bildirim ekle</button>
     </fieldset>${endReminder(record)}`;
+}
+function reminderRow(when) {
+  return `<div class="reminder-row">
+    <label>Bildirim tarihi<input type="date" name="reminderDate" value="${when ? formatDate(when) : ""}" required></label>
+    <label>Bildirim saati<input type="time" name="reminderTime" value="${when ? timeFormat.format(when) : ""}" required></label>
+    <button type="button" class="icon" data-action="remove-reminder" aria-label="Bildirimi kaldır">×</button>
+  </div>`;
 }
 function clockFields(info) {
   return `<div class="field-pair"><label>Başlangıç saati<input type="time" name="time" required value="${info.time}"></label>
@@ -1139,17 +1206,23 @@ function saveForm(event) {
   const record =
     kind === "event" ? timed(date, { title, ...clockValues(data) }) : allDay(date, title, kind, data.has("repeat"));
   if (kind === "event" && data.has("reminderEnabled")) {
-    const day = data.get("reminderDate");
-    const time = data.get("reminderTime");
-    const when = at(parseDate(day), time);
-    const field = form.elements.reminderTime;
-    if (!Number.isFinite(when.getTime()) || formatDate(when) !== day || timeFormat.format(when) !== time) {
-      field.setCustomValidity("Geçerli bir bildirim tarihi ve saati seç.");
-    } else if (when > record.start) {
-      field.setCustomValidity("Bildirim, etkinliğin başlangıcında veya öncesinde olmalı.");
+    const reminders = new Set();
+    for (const row of form.querySelectorAll(".reminder-row")) {
+      const day = row.querySelector('[name="reminderDate"]').value;
+      const field = row.querySelector('[name="reminderTime"]');
+      const time = field.value;
+      const when = at(parseDate(day), time);
+      if (!Number.isFinite(when.getTime()) || formatDate(when) !== day || timeFormat.format(when) !== time) {
+        field.setCustomValidity("Geçerli bir bildirim tarihi ve saati seç.");
+      } else if (when > record.start) {
+        field.setCustomValidity("Bildirim, etkinliğin başlangıcında veya öncesinde olmalı.");
+      }
+      if (!field.reportValidity()) return;
+      reminders.add(when.toISOString());
     }
-    if (!field.reportValidity()) return;
-    record.reminderAt = when.toISOString();
+    const times = [...reminders].sort();
+    if (times.length === 1) record.reminderAt = times[0];
+    else if (times.length > 1) record.remindersAt = times;
   }
   record.note = data.get("note");
   record.remindTime = data.get("remindTime") ?? "";
@@ -1169,7 +1242,7 @@ document.addEventListener("submit", saveForm);
 document.addEventListener("input", (event) => {
   if (event.target.matches('input[name="title"], input[name="days"]')) event.target.setCustomValidity("");
   if (event.target.matches('[data-form="record"] input')) {
-    event.target.form.elements.reminderTime?.setCustomValidity("");
+    for (const field of event.target.form.querySelectorAll('[name="reminderTime"]')) field.setCustomValidity("");
   }
 });
 document.addEventListener("change", (event) => {
@@ -1182,6 +1255,22 @@ document.addEventListener("click", (event) => {
   if (!button) return;
   if (button.dataset.slotTime) {
     openRecordEdit("event", undefined, button.dataset.slotTime);
+    return;
+  }
+  if (button.dataset.batchType) {
+    const type = types.find((item) => item.id === button.dataset.batchType);
+    if (!type) return;
+    const month = new Date(selected.getFullYear(), selected.getMonth(), 1);
+    batchPreset = { type, month, days: new Set([formatDate(selected)]) };
+    renderBatchDates('[data-batch-date][aria-pressed="true"]');
+    return;
+  }
+  if (button.dataset.batchDate) {
+    const key = button.dataset.batchDate;
+    if (!batchPreset.days.delete(key)) batchPreset.days.add(key);
+    button.setAttribute("aria-pressed", String(batchPreset.days.has(key)));
+    dialogBody.querySelector("output").textContent = `${batchPreset.days.size} tarih seçildi`;
+    dialogBody.querySelector('[data-action="batch-save"]').disabled = !batchPreset.days.size;
     return;
   }
   const {
@@ -1228,24 +1317,7 @@ document.addEventListener("click", (event) => {
   }
   if (preset) {
     const item = types.find((current) => current.id === preset);
-    if (item) {
-      const entry = timed(selected, item, { reminder: "" });
-      if (item.reminder) {
-        const when = new Date(entry.start.getTime() - Number(item.reminder) * minuteMs);
-        if (!Number.isFinite(when.getTime())) {
-          announce("Etkinlik tipi için daha kısa bir bildirim süresi gir.");
-          return;
-        }
-        entry.reminderAt = when.toISOString();
-      }
-      records.push(entry);
-      persist();
-      hiddenKinds.delete("event");
-      document.querySelector('[data-filter="event"]').setAttribute("aria-pressed", "true");
-      dialog.close();
-      render();
-      announce(item.title + " eklendi.");
-    }
+    if (item) addPresetDates(item, [selected]);
   }
   if (type) openTypeEdit(types.find((item) => item.id === type));
   if (deleteType) {
@@ -1301,6 +1373,43 @@ document.addEventListener("click", (event) => {
     case "events":
       openEventMenu();
       break;
+    case "batch-presets":
+      openBatchPresets();
+      break;
+    case "batch-prev":
+    case "batch-next": {
+      const month = batchPreset.month;
+      batchPreset.month = new Date(month.getFullYear(), month.getMonth() + (action === "batch-prev" ? -1 : 1), 1);
+      renderBatchDates(`[data-action="${action}"]`);
+      break;
+    }
+    case "batch-save":
+      if (batchPreset.days.size) addPresetDates(batchPreset.type, [...batchPreset.days].sort().map(parseDate));
+      break;
+    case "add-reminder": {
+      const rows = button.form.querySelector(".reminder-rows");
+      rows.insertAdjacentHTML("beforeend", reminderRow());
+      rows.lastElementChild.querySelector("input").focus();
+      break;
+    }
+    case "remove-reminder": {
+      const row = button.closest(".reminder-row");
+      if (row.parentElement.childElementCount > 1) {
+        const focusRow = row.nextElementSibling ?? row.previousElementSibling;
+        row.remove();
+        focusRow.querySelector("input").focus();
+      } else {
+        for (const input of row.querySelectorAll("input")) {
+          input.value = "";
+          input.setCustomValidity("");
+        }
+        const checkbox = button.form.elements.reminderEnabled;
+        checkbox.checked = false;
+        checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+        checkbox.focus();
+      }
+      break;
+    }
     case "types":
       openTypes();
       break;
