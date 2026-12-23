@@ -596,6 +596,24 @@
       .timeline-entries {
         left: calc(var(--time-gutter) + 9px);
         right: 14px;
+        pointer-events: none;
+      }
+      .timeline-slot {
+        position: absolute;
+        inset: calc(var(--at) * var(--minute-size)) 0 auto;
+        height: calc(var(--length) * var(--minute-size));
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: cell;
+      }
+      @media (hover: hover) {
+        .timeline-slot:hover {
+          background: #adbbe926;
+        }
+      }
+      .timeline-slot:focus-visible {
+        outline-offset: -2px;
       }
       .timeline-rulers {
         pointer-events: none;
@@ -652,6 +670,7 @@
         background: transparent;
         text-align: left;
         overflow: hidden;
+        pointer-events: auto;
       }
       .timeline-event::before {
         content: "";

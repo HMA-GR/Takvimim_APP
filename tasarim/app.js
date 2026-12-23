@@ -99,7 +99,8 @@ function timed(date, type, overrides = {}) {
     tone: values.tone,
     start,
     end: new Date(start.getTime() + 60000 * values.minutes),
-    reminder: values.reminder,
+    reminder: values.reminder ?? "",
+    reminderAt: values.reminderAt,
     atEnd: values.atEnd,
     note: values.note ?? "",
     location: values.location ?? "",
@@ -564,6 +565,13 @@ function renderDay(now) {
   const nowMinute = (now - date) / minuteMs;
   const today = nowMinute >= 0 && nowMinute < dayMinutes;
   const elapsed = Math.min(dayMinutes, Math.max(0, nowMinute));
+  const slots = Array.from({ length: Math.ceil(dayMinutes / 30) }, (_, index) => {
+    const minute = index * 30;
+    const time = timeFormat.format(new Date(date.getTime() + minute * minuteMs));
+    return `<button type="button" class="timeline-slot" data-slot-time="${time}"
+      style="--at: ${minute}; --length: ${Math.min(30, dayMinutes - minute)}"
+      aria-label="${time} için etkinlik ekle"></button>`;
+  }).join("");
   schedule.dataset.view = "day";
   periodTitle.textContent = dayFormat.format(date);
   schedule.innerHTML = `
@@ -578,6 +586,7 @@ function renderDay(now) {
       <div class="timeline-track" style="--day-minutes: ${dayMinutes}; --minute-size: ${minuteSize}px">
         <div class="timeline-elapsed" style="--elapsed: ${elapsed}" aria-hidden="true"></div>
         ${timelineRulers(dayMinutes, (minute) => timeFormat.format(new Date(date.getTime() + minute * minuteMs)), "24:00")}
+        ${slots}
         <div class="timeline-entries">${blocks.map((block) => timelineBlock(block, date, nextDate, now)).join("")}</div>
         ${today ? `<div class="timeline-now" style="--at: ${nowMinute}"><time aria-label="Şimdi">${timeFormat.format(now)}</time></div>` : ""}
       </div>
@@ -787,7 +796,7 @@ function openRoutineEdit(existing) {
     ${locationField(routine.location)}
     <div class="field-pair"><label>Başlangıç tarihi<input type="date" name="date" value="${routine.date}" required></label>
     <label>Gün sayısı<input type="number" name="days" min="1" step="1" value="${routine.days}" required></label></div>
-    ${clockFields(routine, false)}
+    ${clockFields(routine)}
     <label>Rutin bildirimi (Android)<input type="time" name="routineReminder" value="${routine.routineReminder}"></label>
     <p class="note">Her tekrar için seçtiğin saatte bildirim ayarlanır. Boş bırakırsan bildirim kapalıdır.</p>
     <label>Not<textarea name="note" rows="2" maxlength="500">${escapeText(routine.note)}</textarea></label>
@@ -808,21 +817,34 @@ function colorPicker(tone) {
       .join("")}
   </div></fieldset>`;
 }
-function reminders(record) {
-  const choices = [
-    ["", "Kapalı"],
-    ["0", "Başlangıçta"],
-    ["15", "15 dakika önce"],
-    ["30", "30 dakika önce"],
-    ["60", "1 saat önce"],
-  ];
-  return `<label>Başlangıç hatırlatması<select name="reminder">${choices.map(([value, name]) => `<option value="${value}" ${record.reminder === value ? "selected" : ""}>${name}</option>`).join("")}</select></label>
-    <label class="check"><input name="atEnd" type="checkbox" ${record.atEnd ? "checked" : ""}> Bitişte bildir</label>`;
+function typeReminder(type) {
+  return `<label>Varsayılan bildirim · başlangıçtan önceki dakika
+    <input name="reminder" type="number" min="0" max="${Math.floor(Number.MAX_SAFE_INTEGER / minuteMs)}" step="1"
+      value="${escapeText(type.reminder)}"></label>
+    <p class="note">Boş bırakırsan bildirim kapalı kalır. Etkinliği ekledikten sonra bildirim tarihini ve saatini düzenleyebilirsin.</p>${endReminder(type)}`;
 }
-function clockFields(info, showReminders = true) {
+function endReminder(record) {
+  return `<label class="check"><input name="atEnd" type="checkbox" ${record.atEnd ? "checked" : ""}> Bitişte bildir</label>`;
+}
+function eventReminder(record) {
+  const start = record.start ?? at(selected, record.time);
+  const reminder = record.reminderAt
+    ? new Date(record.reminderAt)
+    : record.reminder === "" || record.reminder == null
+      ? null
+      : new Date(start.getTime() - Number(record.reminder) * minuteMs);
+  return `<label class="check"><input name="reminderEnabled" type="checkbox" ${reminder ? "checked" : ""}>
+    Etkinlik öncesi bildirim ver</label>
+    <fieldset data-reminder-fields ${reminder ? "" : "hidden disabled"}>
+      <legend>Bildirim zamanı</legend>
+      <div class="field-pair"><label>Bildirim tarihi<input type="date" name="reminderDate" value="${reminder ? formatDate(reminder) : ""}" required></label>
+      <label>Bildirim saati<input type="time" name="reminderTime" value="${reminder ? timeFormat.format(reminder) : ""}" required></label></div>
+    </fieldset>${endReminder(record)}`;
+}
+function clockFields(info) {
   return `<div class="field-pair"><label>Başlangıç saati<input type="time" name="time" required value="${info.time}"></label>
     <label>Süre (dakika)<input type="number" name="minutes" min="1" max="43200" required value="${info.minutes}"></label></div>
-${colorPicker(info.tone)}${showReminders ? reminders(info) : ""}`;
+${colorPicker(info.tone)}`;
 }
 function openTypeEdit(existing) {
   const type = existing ?? { title: "", time: "09:00", minutes: 60, tone: "mint", reminder: "", atEnd: false };
@@ -830,18 +852,18 @@ function openTypeEdit(existing) {
     existing ? "Etkinlik tipini düzenle" : "Yeni etkinlik tipi",
     "",
     `<form class="fields" data-form="type" data-id="${existing?.id ?? ""}">
-    <label>Tip adı<input name="title" maxlength="80" required value="${escapeText(type.title)}"></label>${locationField(type.location)}${clockFields(type)}
+    <label>Tip adı<input name="title" maxlength="80" required value="${escapeText(type.title)}"></label>${locationField(type.location)}${clockFields(type)}${typeReminder(type)}
     <div class="actions">${existing ? `<button type="button" class="danger" data-delete-type="${type.id}">Tipi sil</button>` : ""}
     <button type="submit" class="primary">Kaydet</button></div></form>`,
     "entry",
   );
 }
-function openRecordEdit(kind, existing) {
+function openRecordEdit(kind, existing, time = "09:00") {
   const record = existing ?? {
     title: "",
     kind,
     tone: "mint",
-    time: "09:00",
+    time,
     minutes: 60,
     reminder: "",
     atEnd: false,
@@ -858,7 +880,7 @@ function openRecordEdit(kind, existing) {
     <label>Tarih<input name="date" type="date" value="${date}" required></label>
     ${
       kind === "event"
-        ? locationField(record.location) + clockFields(info)
+        ? locationField(record.location) + clockFields(info) + eventReminder(info)
         : `<label class="check"><input name="repeat" type="checkbox" ${record.repeat ? "checked" : ""}> Her yıl tekrarla</label>
 ${kind === "important" ? `<label>Hatırlatma saati<input name="remindTime" type="time" value="${escapeText(record.remindTime ?? "")}"></label>` : ""}`
     }
@@ -1063,6 +1085,7 @@ function saveForm(event) {
   const existingId = form.dataset.id;
   if (form.dataset.form === "type") {
     const type = { id: existingId || id(), title, ...clockValues(data) };
+    if (type.reminder !== "") type.reminder = String(Number(type.reminder));
     const index = types.findIndex((item) => item.id === type.id);
     if (index < 0) types.push(type);
     else types[index] = type;
@@ -1104,6 +1127,19 @@ function saveForm(event) {
   const kind = form.dataset.kind;
   const record =
     kind === "event" ? timed(date, { title, ...clockValues(data) }) : allDay(date, title, kind, data.has("repeat"));
+  if (kind === "event" && data.has("reminderEnabled")) {
+    const day = data.get("reminderDate");
+    const time = data.get("reminderTime");
+    const when = at(parseDate(day), time);
+    const field = form.elements.reminderTime;
+    if (!Number.isFinite(when.getTime()) || formatDate(when) !== day || timeFormat.format(when) !== time) {
+      field.setCustomValidity("Geçerli bir bildirim tarihi ve saati seç.");
+    } else if (when > record.start) {
+      field.setCustomValidity("Bildirim, etkinliğin başlangıcında veya öncesinde olmalı.");
+    }
+    if (!field.reportValidity()) return;
+    record.reminderAt = when.toISOString();
+  }
   record.note = data.get("note");
   record.remindTime = data.get("remindTime") ?? "";
   if (existingId) record.id = existingId;
@@ -1118,10 +1154,22 @@ function saveForm(event) {
 document.addEventListener("submit", saveForm);
 document.addEventListener("input", (event) => {
   if (event.target.matches('input[name="title"], input[name="days"]')) event.target.setCustomValidity("");
+  if (event.target.matches('[data-form="record"] input')) {
+    event.target.form.elements.reminderTime?.setCustomValidity("");
+  }
+});
+document.addEventListener("change", (event) => {
+  if (!event.target.matches('[name="reminderEnabled"]')) return;
+  const fields = event.target.form.querySelector("[data-reminder-fields]");
+  fields.hidden = fields.disabled = !event.target.checked;
 });
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button") ?? event.target.closest(".cell")?.querySelector(".day-select");
   if (!button) return;
+  if (button.dataset.slotTime) {
+    openRecordEdit("event", undefined, button.dataset.slotTime);
+    return;
+  }
   const {
     action,
     date,
@@ -1167,7 +1215,16 @@ document.addEventListener("click", (event) => {
   if (preset) {
     const item = types.find((current) => current.id === preset);
     if (item) {
-      records.push(timed(selected, item));
+      const entry = timed(selected, item, { reminder: "" });
+      if (item.reminder) {
+        const when = new Date(entry.start.getTime() - Number(item.reminder) * minuteMs);
+        if (!Number.isFinite(when.getTime())) {
+          announce("Etkinlik tipi için daha kısa bir bildirim süresi gir.");
+          return;
+        }
+        entry.reminderAt = when.toISOString();
+      }
+      records.push(entry);
       persist();
       hiddenKinds.delete("event");
       document.querySelector('[data-filter="event"]').setAttribute("aria-pressed", "true");

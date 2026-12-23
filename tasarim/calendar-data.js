@@ -98,20 +98,27 @@
       item.end = instant(value.end);
       const span = Date.parse(item.end) - Date.parse(item.start);
       requireValue(span > 0 && span <= 43200 * 60000);
+      if (value.reminderAt != null) {
+        item.reminderAt = instant(value.reminderAt);
+        requireValue(Date.parse(item.reminderAt) <= Date.parse(item.start));
+      }
     }
-    requireValue(REMINDERS.has(value.reminder ?? ""));
     item.reminder = value.reminder ?? "";
+    requireValue(
+      REMINDERS.has(item.reminder) || (collection === "types" && typeof item.reminder === "string" &&
+        /^(0|[1-9]\d*)$/.test(item.reminder) && Number(item.reminder) <= Number.MAX_SAFE_INTEGER / 60000),
+    );
     item.atEnd = value.atEnd === true;
     return item;
   }
 
-  function empty() {
-    return { format: "takvimim", version: 1, types: [], records: [], routines: [] };
+  function empty(version = 1) {
+    return { format: "takvimim", version, types: [], records: [], routines: [] };
   }
 
   function validate(input) {
-    requireValue(object(input) && input.format === "takvimim" && input.version === 1);
-    const result = empty();
+    requireValue(object(input) && input.format === "takvimim" && (input.version === 1 || input.version === 2));
+    const result = empty(input.version);
     for (const collection of COLLECTIONS) {
       requireValue(Array.isArray(input[collection]));
       const ids = new Set();
@@ -130,6 +137,7 @@
         );
         const value = entry.value === null ? null : normalizeItem(collection, entry.value);
         requireValue(value === null || value.id === entry.id);
+        if (value?.reminderAt || (collection === "types" && value && !REMINDERS.has(value.reminder))) result.version = 2;
         result[collection].push({ id: entry.id, clock: Object.fromEntries(revisions), value });
         ids.add(entry.id);
       }
@@ -162,7 +170,9 @@
   }
 
   function applyChanges(previous, lists, replica) {
-    const updated = empty();
+    const hasCustomReminder = lists.records.some((record) => record.reminderAt != null) ||
+      lists.types.some((type) => !REMINDERS.has(type.reminder ?? ""));
+    const updated = empty(hasCustomReminder ? 2 : previous.version);
     for (const collection of COLLECTIONS) {
       const old = new Map(previous[collection].map((entry) => [entry.id, entry]));
       const next = new Map(lists[collection].map((item) => [item.id, normalizeItem(collection, item)]));
@@ -189,7 +199,7 @@
   }
 
   function merge(local, remote, replica, choices = new Map(), replace = false) {
-    const calendar = empty();
+    const calendar = empty(Math.max(local.version, remote.version));
     const conflicts = [];
     for (const collection of COLLECTIONS) {
       const left = new Map(local[collection].map((entry) => [entry.id, entry]));

@@ -4,17 +4,19 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.3.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.3.0)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.4.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.4.0)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.3.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
-| Windows x64 | `Takvimim-1.3.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.4.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
+| Windows x64 | `Takvimim-1.4.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
 - **Şimdi**, bugünün gün görünümünü açar ve geçerli saat çizgisini ortalar.
+- Gün görünümünde boş bir saat dilimine tıklayınca yeni etkinlik formu seçili tarih ve başlangıç saatiyle açılır. Çizelge yarım saatlik dilimlere ayrılmıştır.
 - **Ekle → Etkinlik** altında tek seferlik bir etkinlik oluşturabilir veya kayıtlı bir etkinlik tipini doğrudan seçebilirsin. Etkinliklerde yer, süre, not ve bildirim tercihleri düzenlenebilir.
+- **Etkinlik öncesi bildirim ver** seçeneğini işaretleyip bildirimin tarihini ve saatini seç. Önceki sürümlerde kaydettiğin hatırlatmalar korunur.
 - **Rutin Oluştur** başlangıç günü dahil olmak üzere belirlediğin gün sayısı kadar her gün bir etkinlik gösterir. **Rutinlerini gör** menüsü mevcut rutinleri ve kalan gün sayısını listeler.
 - **Resmi tatil** ve **Önemli Gün** elle eklenir. Her kayıt için yıllık tekrar ayrı seçilir.
 - **JSON yedeği** ile takvimi bir dosyaya aktarabilirsin. İçe aktarırken birleştirme ya da takvimi tümüyle değiştirme seçeneği vardır. Yedek, yer ve not gibi alanları da içerir.
@@ -28,6 +30,8 @@ Paketleri GitHub Releases sayfasından indir. [Takvimim 1.3.0](https://github.co
 4. Aynı kayıt iki cihazda da eşitleme öncesinde farklı düzenlendiyse, tutulacak sürümü seç. Silinen kayıtlar da eşitlenir.
 
 Windows’ta eşitleme oturumunu durdurabilir veya uygulamayı kapatabilirsin. Sonraki kullanımda Windows eşitlemesini yeniden başlat. Windows’un yerel IP adresi değişirse telefondaki eşleşmeyi kaldırıp yeni kodla eşleştir. Bağlantı eşleştirilen Windows sertifikası üzerinden TLS kullanır. Eşleştirme kodunu yalnızca eşleştireceğin telefonla paylaş.
+
+Tarihi ve saati özel olarak seçilen bildirimleri eşitlemek için her iki cihazı da 1.4.0 veya üzeri bir sürüme güncelle. Eski JSON yedekleri yeni sürümde açılabilir.
 
 ## Kaynak kod
 
@@ -43,10 +47,10 @@ Proje kararları için [ilk sürüm planına](PLAN.md), tasarım araştırması 
 
 ### Bir sürümü yeniden kullanma
 
-GitHub’da her sürüm etiketi, o sürümün kaynak kodunu ve bağımlılık kilidini sabitler. Örneğin 1.3.0 için depoyu etiketten klonlayıp aşağıdaki platforma özel derleme adımlarını kullan.
+GitHub’da her sürüm etiketi, o sürümün kaynak kodunu ve bağımlılık kilidini sabitler. Örneğin 1.4.0 için depoyu etiketten klonlayıp aşağıdaki platforma özel derleme adımlarını kullan.
 
 ```sh
-git clone --branch v1.3.0 https://github.com/HMA-GR/Takvimim_APP.git
+git clone --branch v1.4.0 https://github.com/HMA-GR/Takvimim_APP.git
 cd Takvimim_APP
 npm ci
 npm test

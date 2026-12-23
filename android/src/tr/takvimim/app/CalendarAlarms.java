@@ -83,8 +83,13 @@ final class CalendarAlarms {
             if ("event".equals(kind)) {
                 long start = Instant.parse(item.getString("start")).toEpochMilli();
                 long end = Instant.parse(item.getString("end")).toEpochMilli();
+                String reminderAt = item.optString("reminderAt", "");
                 String reminder = item.optString("reminder");
-                if (!reminder.isEmpty()) {
+                if (!reminderAt.isEmpty()) {
+                    long when = Instant.parse(reminderAt).toEpochMilli();
+                    if (when <= start) add(result, when, from, until, item,
+                            when == start ? "Etkinlik başlıyor." : "Yaklaşan etkinlik", EVENT);
+                } else if (!reminder.isEmpty()) {
                     int minutes = Integer.parseInt(reminder);
                     add(result, start - minutes * 60000L, from, until, item,
                             minutes == 0 ? "Etkinlik başlıyor." : "Etkinliğin başlamasına " + minutes + " dk kaldı.", EVENT);

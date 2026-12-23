@@ -60,6 +60,27 @@ test("backup replacement records deletions and validates dates before applying",
   assert.throws(() => Data.validate(invalid), /geçersiz/);
 });
 
+test("dated reminders survive backups and merges while old relative reminders stay readable", () => {
+  const legacy = change(Data.empty(), "phone", [record()]);
+  assert.equal(Data.values(Data.parse(JSON.stringify(legacy)), "records")[0].reminder, "15");
+
+  const custom = { ...record(), reminder: "", reminderAt: "2026-12-17T06:25:00.000Z" };
+  const edited = change(legacy, "phone", [custom]);
+  const backup = Data.parse(JSON.stringify(edited));
+  assert.equal(backup.version, 2);
+  const restored = Data.merge(legacy, backup, "windows").calendar;
+  assert.equal(restored.version, 2);
+  assert.deepEqual(Data.values(restored, "records")[0], custom);
+  assert.throws(
+    () => change(edited, "phone", [{ ...custom, reminderAt: "2026-12-21T06:25:00.000Z" }]),
+    /geçersiz/,
+  );
+  const type = { id: "type-id", title: "Ders", tone: "mint", time: "09:00", minutes: 60, reminder: "2903" };
+  const withType = Data.applyChanges(legacy, { types: [type], records: [record()], routines: [] }, "phone");
+  assert.equal(withType.version, 2);
+  assert.equal(Data.values(Data.validate(withType), "types")[0].reminder, type.reminder);
+});
+
 test("TLS pairing rejects another key, and stale revisions cannot overwrite a newer file", async (t) => {
   const root = await fs.mkdtemp(path.join(tmpdir(), "takvimim-test-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
