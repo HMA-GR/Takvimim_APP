@@ -496,13 +496,11 @@ ${items.length > 3 ? `<button type="button" class="entry more" data-date="${date
   }).join("");
 }
 function scheduleRecord(record, date, now) {
-  const summary =
-    record.kind === "event" ? timeRange(record) : labels[record.kind] + (record.repeat ? " · Her yıl" : "");
+  const summary = labels[record.kind] + (record.repeat ? " · Her yıl" : "");
   return `<button type="button" class="record ${isPast(record, date, now) ? "done" : ""}"
     data-tone="${displayTone(record)}" ${recordTarget(record)} data-context="${formatDate(date)}">
     <span class="record-mark" aria-hidden="true">${recordIcon(record)}</span>
-    <span><strong>${escapeText(record.title)}</strong><small>${summary}</small>
-    ${record.location ? `<small>${escapeText(record.location)}</small>` : ""}</span>
+    <span><strong>${escapeText(record.title)}</strong><small>${summary}</small></span>
     <span class="arrow" aria-hidden="true">›</span></button>`;
 }
 function chooseView(next, focus = false, now) {
@@ -529,13 +527,15 @@ function showNow() {
 }
 const minuteSize = 1.2;
 const shortBlockMinutes = 20;
+const weekLabelMinutes = 30;
+let fitWeekTitles;
 
 function weekMinute(timestamp) {
   const time = new Date(timestamp);
   return time.getUTCHours() * 60 + time.getUTCMinutes() + time.getUTCSeconds() / 60 + time.getUTCMilliseconds() / minuteMs;
 }
 
-function layoutDay(records, day, nextDay) {
+function layoutDay(records, day, nextDay, labelSizes) {
   const blocks = [];
   let lanes = [];
   let group = [];
@@ -553,45 +553,66 @@ function layoutDay(records, day, nextDay) {
     return { record, start, end };
   }).sort((first, second) => first.start - second.start);
   for (const { record, start, end } of intervals) {
-    // Reserve room for the clickable label of a very short event without enlarging its colored interval.
-    const labelEnd = Math.max(end, start + shortBlockMinutes);
+    // Keep the clickable title clear of the next event in the same lane.
+    const labelMinutes = labelSizes ? labelSizes.get(record) ?? weekLabelMinutes : shortBlockMinutes;
+    const labelEnd = Math.max(end, start + labelMinutes);
     if (start >= groupEnd) finishGroup();
     let column = lanes.findIndex((laneEnd) => laneEnd <= start);
     if (column < 0) column = lanes.length;
     lanes[column] = labelEnd;
     groupEnd = Math.max(groupEnd, labelEnd);
-    group.push({ record, start, end, column });
+    group.push({ record, start, end, column, labelMinutes });
   }
   finishGroup();
   return blocks;
 }
 
+function timelineLane(block) {
+  return {
+    "--column-left": (block.column / block.columns) * 100 + "%",
+    "--column-width": 100 / block.columns + "%",
+  };
+}
+
+function fitWeekColumn(container, { events, date, nextDate }) {
+  const cards = Array.from(container.children);
+  const labelSizes = new Map();
+  let needsLayout;
+  do {
+    const blocks = layoutDay(events, date, nextDate, labelSizes);
+    blocks.forEach((block, index) => {
+      for (const [property, value] of Object.entries(timelineLane(block))) cards[index].style.setProperty(property, value);
+    });
+    needsLayout = false;
+    blocks.forEach((block, index) => {
+      const labelHeight = cards[index].offsetHeight;
+      if (labelHeight <= Math.ceil(Math.max(block.end - block.start, block.labelMinutes) * minuteSize)) return;
+      // Narrower lanes can add lines. Keep space already reserved until the next resize.
+      labelSizes.set(block.record, Math.ceil(labelHeight / minuteSize));
+      needsLayout = true;
+    });
+  } while (needsLayout);
+}
+
 function timelineBlock(block, date, nextDate, now) {
-  const { record, start, end, column, columns } = block;
+  const { record, start, end, labelMinutes } = block;
+  const lane = timelineLane(block);
   const title = escapeText(record.title);
   const continuesIn = record.start < date;
   const continuesOut = record.end > nextDate;
-  const visibleStart = continuesIn ? "00:00" : timeFormat.format(record.start);
-  const visibleEnd = record.end >= nextDate ? "24:00" : timeFormat.format(record.end);
   const continuation = [continuesIn ? "Önceki günden" : "", continuesOut ? "Ertesi güne" : ""]
     .filter(Boolean)
     .join(" · ");
-  const status = continuation ? " · " + continuation : "";
   const visibleEndAt = Math.min(record.end, nextDate);
   const past = !record.completed && visibleEndAt <= now;
   return `<button type="button"
     class="timeline-event ${past ? "done" : ""} ${end - start < shortBlockMinutes ? "compact" : ""}
-      ${end - start < 44 ? "single-line" : ""}
       ${continuesIn ? "from-previous" : ""} ${continuesOut ? "to-next" : ""}"
     data-tone="${displayTone(record)}" ${recordTarget(record)} data-context="${formatDate(date)}"
     ${record.completed ? "data-completed" : `data-end-at="${visibleEndAt - displayGmt * minuteMs}"`}
-    style="--start: ${start}; --duration: ${end - start}; --column-left: ${(column / columns) * 100}%; --column-width: ${100 / columns}%"
-    aria-label="${title}, ${timeRange(record)}${status}" title="${title} · ${timeRange(record)}${status}">
-    <span class="timeline-card-text">
-      <strong>${record.completed ? "✓ " : record.routineId ? "↻ " : ""}${title}</strong>
-      <span class="timeline-card-time">${visibleStart}–${visibleEnd}${status}</span>
-      ${record.location ? `<span class="timeline-location">${escapeText(record.location)}</span>` : ""}
-    </span>
+    style="--start: ${start}; --duration: ${end - start}; --label-minutes: ${labelMinutes}; --column-left: ${lane["--column-left"]}; --column-width: ${lane["--column-width"]}"
+    aria-label="${title}${continuation ? ", " + continuation : ""}" title="${title}">
+    <strong class="timeline-card-text">${record.completed ? "✓ " : record.routineId ? "↻ " : ""}${title}</strong>
   </button>`;
 }
 
@@ -677,12 +698,9 @@ function renderWeek(now) {
     const elapsed = date < today ? dayMinutes : isToday ? nowMinute : 0;
     const entries = entriesOn(date);
     const specialDays = entries.filter((record) => record.kind !== "event");
-    const blocks = layoutDay(
-      entries.filter((record) => record.kind === "event"),
-      date,
-      nextDate,
-    );
-    return { date, nextDate, isToday, elapsed, specialDays, blocks };
+    const events = entries.filter((record) => record.kind === "event");
+    const blocks = layoutDay(events, date, nextDate, new Map());
+    return { date, nextDate, isToday, elapsed, specialDays, events, blocks };
   });
 
   schedule.dataset.view = "week";
@@ -713,6 +731,9 @@ function renderWeek(now) {
     </div>
   </div>`;
   const scroller = schedule.querySelector(".week-scroll");
+  const eventColumns = scroller.querySelectorAll(".week-column .timeline-entries");
+  fitWeekTitles = () => eventColumns.forEach((container, index) => fitWeekColumn(container, columns[index]));
+  fitWeekTitles();
   const firstMinute = columns.find(({ date }) => sameDay(date, selected))?.blocks[0]?.start ?? 480;
   scroller.scrollTop = oldOffset ?? Math.max(0, (Math.floor(firstMinute / 60) * 60 - 30) * minuteSize);
 }
@@ -728,7 +749,11 @@ function render(instant = new Date()) {
   if (view === "month") renderMonth(now);
   else if (view === "day") renderDay(now);
   else renderWeek(now);
+  if (view !== "week") fitWeekTitles = undefined;
 }
+
+window.addEventListener("resize", () => fitWeekTitles?.());
+document.fonts.ready.then(() => fitWeekTitles?.());
 function selectDay(date) {
   selected = date;
   render();

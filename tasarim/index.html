@@ -393,13 +393,18 @@
       .day-select:focus-visible {
         outline-offset: -3px;
       }
+      .date-number,
+      .schedule-weekday,
+      .schedule-day-number {
+        font-weight: 700;
+        -webkit-text-stroke: 0.35px currentColor;
+      }
       .date-number {
         display: grid;
         place-items: center;
         min-width: 26px;
         height: 26px;
         font-size: 13px;
-        font-weight: 750;
       }
       .outside .date-number {
         color: var(--muted);
@@ -679,8 +684,8 @@
         top: calc(var(--start) * var(--minute-size));
         left: var(--column-left);
         width: calc(var(--column-width) - 4px);
-        height: max(24px, calc(var(--duration) * var(--minute-size)));
-        padding: 6px 9px 4px 12px;
+        height: calc(max(var(--label-minutes), var(--duration)) * var(--minute-size));
+        padding: 4px 9px 2px 12px;
         border: 0;
         color: var(--tone-ink);
         background: transparent;
@@ -710,65 +715,18 @@
         z-index: 1;
         min-width: 0;
         overflow: hidden;
-      }
-      .timeline-card-text strong,
-      .timeline-card-time,
-      .timeline-location {
-        display: block;
-        overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-      }
-      .timeline-card-text strong {
         font-size: 14px;
         font-weight: 740;
-      }
-      .timeline-card-time,
-      .timeline-location {
-        font-size: 12px;
-        font-weight: 610;
-      }
-      .timeline-card-time {
-        font-variant-numeric: tabular-nums;
-      }
-      .timeline-location {
-        margin-top: 3px;
-      }
-      .timeline-event.single-line {
-        align-items: center;
-        padding-block: 1px;
-      }
-      .timeline-event.single-line .timeline-card-text {
-        display: flex;
-        gap: 8px;
-        align-items: baseline;
-      }
-      .timeline-event.single-line .timeline-card-time {
-        flex: none;
-      }
-      .timeline-event.single-line .timeline-location {
-        display: none;
+        line-height: 1.15;
       }
       .timeline-event.compact {
-        align-items: start;
         padding-top: 2px;
       }
       .timeline-event.compact .timeline-card-text {
-        display: flex;
-        gap: 6px;
-        align-items: baseline;
         background: var(--paper);
-        padding-inline: 3px;
-      }
-      .timeline-event.compact .timeline-card-text strong {
         font-size: 12px;
-      }
-      .timeline-event.compact .timeline-location {
-        display: none;
-      }
-      .timeline-event.compact .timeline-card-time {
-        flex-shrink: 0;
-        font-size: 10px;
       }
       .color-picker .swatches {
         display: grid;
@@ -862,11 +820,16 @@
       }
       .week-track .timeline-event {
         width: max(0px, calc(var(--column-width) - 2px));
+        min-height: calc(max(var(--label-minutes), var(--duration)) * var(--minute-size));
+        height: auto;
+        padding-block: 2px 1px;
         padding-inline: 8px 3px;
         pointer-events: auto;
       }
-      .week-track .timeline-event.single-line .timeline-card-text {
-        display: block;
+      .week-track .timeline-card-text {
+        overflow-wrap: anywhere;
+        text-overflow: clip;
+        white-space: normal;
       }
       .week-track .timeline-now {
         z-index: 3;
@@ -903,7 +866,6 @@
       .schedule-weekday {
         color: var(--muted);
         font-size: 12px;
-        font-weight: 700;
         text-transform: uppercase;
       }
       .schedule-day-number {
@@ -1393,12 +1355,8 @@
           padding-left: 8px;
           padding-right: 4px;
         }
-        .timeline-card-text strong {
+        .timeline-card-text {
           font-size: 13px;
-        }
-        .timeline-card-time,
-        .timeline-location {
-          font-size: 11px;
         }
         .entry.more {
           font-size: 8px;
@@ -1423,12 +1381,8 @@
         .week-track .timeline-event::before {
           border-left-width: 3px;
         }
-        .week-track .timeline-card-text strong,
-        .week-track .timeline-card-time {
+        .week-track .timeline-card-text {
           font-size: 9px;
-        }
-        .week-track .timeline-location {
-          display: none;
         }
         .schedule[data-view="week"] .record {
           padding: 3px 2px;
