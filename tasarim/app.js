@@ -612,13 +612,6 @@ function renderDay(now) {
   const nowMinute = (now - date) / minuteMs;
   const today = nowMinute >= 0 && nowMinute < dayMinutes;
   const elapsed = Math.min(dayMinutes, Math.max(0, nowMinute));
-  const slots = Array.from({ length: Math.ceil(dayMinutes / 30) }, (_, index) => {
-    const minute = index * 30;
-    const time = timeFormat.format(new Date(date.getTime() + minute * minuteMs));
-    return `<button type="button" class="timeline-slot" data-slot-time="${time}"
-      style="--at: ${minute}; --length: ${Math.min(30, dayMinutes - minute)}"
-      aria-label="${time} için etkinlik ekle"></button>`;
-  }).join("");
   schedule.dataset.view = "day";
   periodTitle.textContent = dayFormat.format(date);
   schedule.innerHTML = `
@@ -633,7 +626,7 @@ function renderDay(now) {
       <div class="timeline-track" style="--day-minutes: ${dayMinutes}; --minute-size: ${minuteSize}px">
         <div class="timeline-elapsed" style="--elapsed: ${elapsed}" aria-hidden="true"></div>
         ${timelineRulers(dayMinutes, (minute) => timeFormat.format(new Date(date.getTime() + minute * minuteMs)), "24:00")}
-        ${slots}
+        ${timelineSlots(date, dayMinutes)}
         <div class="timeline-entries">${blocks.map((block) => timelineBlock(block, date, nextDate, now)).join("")}</div>
         ${today ? `<div class="timeline-now" style="--at: ${nowMinute}"><time aria-label="Şimdi">${timeFormat.format(now)}</time></div>` : ""}
       </div>
@@ -644,6 +637,18 @@ function renderDay(now) {
   scroller.scrollTop = oldOffset ?? Math.max(0, (Math.floor(firstMinute / 60) * 60 - 30) * minuteSize);
 }
 
+function timelineSlots(date, dayMinutes, week = false) {
+  const key = formatDate(date);
+  return Array.from({ length: Math.ceil(dayMinutes / 30) }, (_, index) => {
+    const minute = index * 30;
+    const time = timeFormat.format(new Date(date.getTime() + minute * minuteMs));
+    const label = week ? dayFormat.format(date) + ", " + time : time;
+    return `<button type="button" class="timeline-slot" data-slot-time="${time}" data-slot-date="${key}"
+      data-slot-minute="${minute}" ${week && minute !== 480 ? 'tabindex="-1"' : ""}
+      style="--at: ${minute}; --length: ${Math.min(30, dayMinutes - minute)}"
+      aria-label="${label} için etkinlik ekle"></button>`;
+  }).join("");
+}
 function timelineRulers(dayMinutes, hourLabel, endLabel) {
   const ticks = [];
   for (let minute = 0; minute < dayMinutes; minute += 30) {
@@ -690,6 +695,7 @@ function renderWeek(now) {
     ${specialDays.map((record) => scheduleRecord(record, date, now)).join("")}</div>`).join("");
   const dayColumns = columns.map(({ date, nextDate, isToday, elapsed, blocks }) => `<div class="week-column">
     <div class="timeline-elapsed" style="--elapsed: ${elapsed}" aria-hidden="true"></div>
+    ${timelineSlots(date, dayMinutes, true)}
     <div class="timeline-entries">${blocks.map((block) => timelineBlock(block, date, nextDate, now)).join("")}</div>
     ${isToday ? `<div class="timeline-now" style="--at: ${nowMinute}" aria-hidden="true"></div>` : ""}
   </div>`).join("");
@@ -1003,9 +1009,9 @@ function openTypeEdit(existing) {
     "entry",
   );
 }
-function openRecordEdit(kind, existing, slotTime) {
+function openRecordEdit(kind, existing, slotTime, slotDate = selected) {
   const eventGmt = existing?.gmtOffset ?? defaultGmt;
-  const eventStart = existing?.start ?? (slotTime ? at(selected, slotTime, displayGmt) : null);
+  const eventStart = existing?.start ?? (slotTime ? at(slotDate, slotTime, displayGmt) : null);
   const eventWall = eventStart ? wallTime(eventStart, eventGmt) : null;
   const record = existing ?? {
     title: "",
@@ -1017,13 +1023,13 @@ function openRecordEdit(kind, existing, slotTime) {
     reminder: "",
     atEnd: false,
   };
-  const date = eventWall ? formatDate(eventWall) : (existing?.date ?? formatDate(selected));
+  const date = eventWall ? formatDate(eventWall) : (existing?.date ?? formatDate(slotDate));
   const info = existing?.start
     ? { ...existing, time: timeFormat.format(eventWall), minutes: (existing.end - existing.start) / minuteMs }
     : record;
   showDialog(
     existing ? record.title : labels[kind] + " ekle",
-    existing?.start ? timeRange(timedInDisplay(existing)) : dayFormat.format(selected),
+    existing?.start ? timeRange(timedInDisplay(existing)) : dayFormat.format(slotDate),
     `<form class="fields" data-form="record" data-kind="${kind}" data-id="${existing?.id ?? ""}">
     <label>Ad<input name="title" maxlength="80" value="${escapeText(record.title)}" required></label>
     <label>Tarih<input name="date" type="date" value="${date}" required></label>
@@ -1340,11 +1346,24 @@ document.addEventListener("change", (event) => {
   const fields = event.target.form.querySelector("[data-reminder-fields]");
   fields.hidden = fields.disabled = !event.target.checked;
 });
+schedule.addEventListener("keydown", (event) => {
+  const track = event.target.closest(".week-track");
+  if (!track || !event.target.matches(".timeline-slot")) return;
+  const move = {
+    ArrowUp: [0, -30], ArrowDown: [0, 30], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+  }[event.key];
+  if (!move) return;
+  event.preventDefault();
+  const [days, minutes] = move;
+  const date = formatDate(addDays(parseDate(event.target.dataset.slotDate), days));
+  const minute = Number(event.target.dataset.slotMinute) + minutes;
+  track.querySelector(`[data-slot-date="${date}"][data-slot-minute="${minute}"]`)?.focus();
+});
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button") ?? event.target.closest(".cell")?.querySelector(".day-select");
   if (!button) return;
   if (button.dataset.slotTime) {
-    openRecordEdit("event", undefined, button.dataset.slotTime);
+    openRecordEdit("event", undefined, button.dataset.slotTime, parseDate(button.dataset.slotDate));
     return;
   }
   if (button.dataset.batchType) {

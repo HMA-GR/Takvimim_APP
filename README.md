@@ -4,19 +4,19 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.7.1](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.7.1)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.7.2](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.7.2)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.7.1-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
-| Windows x64 | `Takvimim-1.7.1-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.7.2-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
+| Windows x64 | `Takvimim-1.7.2-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
 - **Şimdi**, bugünün gün görünümünü açar ve geçerli saat çizgisini ortalar.
 - Takvim alanında sola kaydırarak sonraki güne, haftaya veya aya geçebilirsin. Sağa kaydırmak önceki dönemi açar.
 - Haftadaki **GMT** düğmesi Ay, Hafta ve Gün görünümlerinin saat dilimini değiştirir. Etkinlik formundaki **GMT** ise yalnızca o etkinliğin başlangıç tarih ve saatini yorumlar. İki ayar da başlangıçta GMT+3’tür. Örneğin GMT+0’da 20.00’ye kaydedilen etkinlik GMT+3 takviminde 23.00’te görünür. Saat dilimleri sabit GMT farklarıdır.
-- Gün görünümünde boş bir saat dilimine tıklayınca yeni etkinlik formu seçili tarih ve başlangıç saatiyle açılır. Çizelge yarım saatlik dilimlere ayrılmıştır.
+- Gün veya Hafta görünümünde boş bir saat dilimine tıklayınca etkinlik formu o gün ve başlangıç saatiyle açılır. Çizelgeler yarım saatlik dilimlere ayrılmıştır.
 - **Ekle → Etkinlik** altında tek seferlik bir etkinlik oluşturabilir veya kayıtlı bir etkinlik tipini doğrudan seçebilirsin. Etkinliklerde yer, süre, not ve bildirim tercihleri düzenlenebilir.
 - **Ekle → Etkinlik → Birden çok güne ekle** yolundan bir etkinlik tipi seç. Aylar arasında gezerek istediğin günleri işaretle ve **Seçili günlere ekle** seçeneğine dokun.
 - **Etkinlik öncesi bildirim ver** seçeneğini işaretleyip bildirimin tarihini ve saatini seç. **Bildirim ekle** ile başka zamanlar ekleyebilirsin. Bitiş bildirimi ayrı kalır ve önceki hatırlatmalar korunur.
@@ -55,10 +55,10 @@ Proje kararları için [ilk sürüm planına](PLAN.md), tasarım araştırması 
 
 ### Bir sürümü yeniden kullanma
 
-GitHub’da her sürüm etiketi, o sürümün kaynak kodunu ve bağımlılık kilidini sabitler. Örneğin 1.7.1 için depoyu etiketten klonlayıp aşağıdaki platforma özel derleme adımlarını kullan.
+GitHub’da her sürüm etiketi, o sürümün kaynak kodunu ve bağımlılık kilidini sabitler. Örneğin 1.7.2 için depoyu etiketten klonlayıp aşağıdaki platforma özel derleme adımlarını kullan.
 
 ```sh
-git clone --branch v1.7.1 https://github.com/HMA-GR/Takvimim_APP.git
+git clone --branch v1.7.2 https://github.com/HMA-GR/Takvimim_APP.git
 cd Takvimim_APP
 npm ci
 npm test
