@@ -6,6 +6,11 @@ const schedule = document.querySelector("#schedule");
 const dialog = document.querySelector("#dialog");
 const dialogBody = document.querySelector("#dialog-body");
 const toast = document.querySelector("#toast");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const narrowScreen = window.matchMedia("(max-width: 680px)");
+let calendarMotion = [];
+let dialogMotion;
+let closingDialog = false;
 const Data = window.CalendarData;
 const Platform = window.TakvimPlatform;
 const isPreview = Platform.kind === "preview";
@@ -503,10 +508,24 @@ function scheduleRecord(record, date, now) {
     <span class="arrow" aria-hidden="true">›</span></button>`;
 }
 function chooseView(next, focus = false, now) {
+  const changed = view !== next;
   view = next;
   render(now);
   if (focus) periodTitle.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  if (changed) animateCalendar();
+}
+
+function animateCalendar(direction = 0) {
+  for (const animation of calendarMotion) animation.cancel();
+  calendarMotion = [];
+  const panel = view === "month" ? monthView : schedule;
+  if (reducedMotion.matches || !panel.animate) return;
+  // Move the contents so the panel can still receive another swipe while they slide.
+  calendarMotion = Array.from(panel.children, (child) => child.animate([
+    { transform: direction ? `translateX(${direction * 28}%)` : "translateY(8px)", opacity: direction ? 0.65 : 0.76 },
+    { transform: "none", opacity: 1 },
+  ], { duration: direction ? 230 : 170, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }));
 }
 function showNow() {
   const now = new Date();
@@ -781,7 +800,9 @@ for (const panel of [monthView, schedule]) {
     swipe = null;
     if (Math.abs(horizontal) < 55 || Math.abs(horizontal) < Math.abs(vertical) * 1.5) return;
     skipClickAt = performance.now() + 100;
-    navigate(horizontal < 0 ? 1 : -1);
+    const direction = horizontal < 0 ? 1 : -1;
+    navigate(direction);
+    animateCalendar(direction);
   });
   panel.addEventListener("click", (event) => {
     if (performance.now() < skipClickAt && event.detail) {
@@ -803,7 +824,48 @@ function showDialog(title, subtitle, contents, layout = "") {
   document.querySelector("#dialog-title").textContent = title;
   document.querySelector("#dialog-subtitle").textContent = subtitle;
   dialogBody.innerHTML = contents;
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialogMotion?.cancel();
+    dialogMotion = undefined;
+    dialog.showModal();
+    animateDialog(false);
+  } else if (closingDialog) {
+    animateDialog(false);
+  }
+}
+
+function animateDialog(close) {
+  const current = dialogMotion && getComputedStyle(dialog);
+  const resting = { transform: "none", opacity: 1 };
+  const below = { transform: narrowScreen.matches ? "translateY(100%)" : "translateY(40px)", opacity: 0 };
+  const from = current ? { transform: current.transform, opacity: current.opacity } : close ? resting : below;
+  dialogMotion?.cancel();
+  dialogMotion = undefined;
+  closingDialog = false;
+  if (reducedMotion.matches || !dialog.animate) {
+    if (close) dialog.close();
+    return;
+  }
+  closingDialog = close;
+  const motion = dialog.animate([from, close ? below : resting], {
+    duration: close ? 170 : 230,
+    easing: close ? "cubic-bezier(0.4, 0, 1, 1)" : "cubic-bezier(0.22, 1, 0.36, 1)",
+    fill: close ? "forwards" : "none",
+  });
+  dialogMotion = motion;
+  motion.onfinish = () => {
+    if (dialogMotion !== motion) return;
+    dialogMotion = undefined;
+    closingDialog = false;
+    if (close) {
+      dialog.close();
+      motion.cancel();
+    }
+  };
+}
+
+function dismissDialog() {
+  if (dialog.open && !closingDialog) animateDialog(true);
 }
 function sheetRow(title, subtitle, action, tone, icon) {
   return `<button type="button" class="sheet-row" ${action} data-tone="${tone}">
@@ -997,19 +1059,25 @@ function eventReminder(record) {
       ? null
       : new Date(start.getTime() - Number(record.reminder) * minuteMs);
   const reminders = record.remindersAt?.map((value) => new Date(value)) ?? (reminder ? [reminder] : []);
+  const rows = reminders.map((when) => {
+    const wall = wallTime(when);
+    return { date: formatDate(wall), time: timeFormat.format(wall) };
+  });
+  return reminderFields("Etkinlik öncesi bildirim ver", "Bildirim zamanları", rows) + endReminder(record);
+}
+function reminderFields(label, legend, reminders) {
   return `<label class="check"><input name="reminderEnabled" type="checkbox" ${reminders.length ? "checked" : ""}>
-    Etkinlik öncesi bildirim ver</label>
+    ${label}</label>
     <fieldset data-reminder-fields ${reminders.length ? "" : "hidden disabled"}>
-      <legend>Bildirim zamanları</legend>
+      <legend>${legend}</legend>
       <div class="reminder-rows">${reminders.length ? reminders.map(reminderRow).join("") : reminderRow()}</div>
       <button type="button" class="control" data-action="add-reminder">Bildirim ekle</button>
-    </fieldset>${endReminder(record)}`;
+    </fieldset>`;
 }
-function reminderRow(when) {
-  const wall = when ? wallTime(when) : null;
+function reminderRow({ date = "", time = "" } = {}) {
   return `<div class="reminder-row">
-    <label>Bildirim tarihi<input type="date" name="reminderDate" value="${wall ? formatDate(wall) : ""}" required></label>
-    <label>Bildirim saati<input type="time" name="reminderTime" value="${wall ? timeFormat.format(wall) : ""}" required></label>
+    <label>Bildirim tarihi<input type="date" name="reminderDate" value="${date}" required></label>
+    <label>Bildirim saati<input type="time" name="reminderTime" value="${time}" required></label>
     <button type="button" class="icon" data-action="remove-reminder" aria-label="Bildirimi kaldır">×</button>
   </div>`;
 }
@@ -1056,15 +1124,9 @@ function importantDateFields(date, record) {
 }
 
 function importantReminder(record, date) {
-  const enabled = Boolean(record.remindTime);
-  return `<label class="check"><input name="reminderEnabled" type="checkbox" ${enabled ? "checked" : ""}> Hatırlatma ekle</label>
-    <fieldset data-reminder-fields ${enabled ? "" : "hidden disabled"}>
-      <legend>Hatırlatma · ${gmtLabel(record.remindGmtOffset ?? displayGmt)}</legend>
-      <div class="field-pair">
-        <label>Hatırlatma tarihi<input type="date" name="reminderDate" value="${record.remindDate ?? (enabled ? date : "")}" required></label>
-        <label>Hatırlatma saati<input type="time" name="reminderTime" value="${record.remindTime ?? ""}" required></label>
-      </div>
-    </fieldset>`;
+  const reminders = record.importantReminders ??
+    (record.remindTime ? [{ date: record.remindDate ?? date, time: record.remindTime }] : []);
+  return reminderFields("Hatırlatma ekle", "Hatırlatmalar · " + gmtLabel(record.remindGmtOffset ?? displayGmt), reminders);
 }
 
 function readDateRule(fields) {
@@ -1080,8 +1142,39 @@ function updateDateRule(form) {
   const previous = fields.date.value;
   const year = parseDate(fields.date.value || formatDate(selected)).getUTCFullYear();
   fields.date.value = formatDate(Data.annualDate(year, readDateRule(fields)));
-  if (previous && fields.reminderDate.value === previous) fields.reminderDate.value = fields.date.value;
-  fields.reminderTime.setCustomValidity("");
+  for (const field of form.querySelectorAll('[name="reminderDate"]')) {
+    if (previous && field.value === previous) field.value = fields.date.value;
+  }
+  for (const field of form.querySelectorAll('[name="reminderTime"]')) field.setCustomValidity("");
+}
+
+function saveImportantReminders(form, record, existing) {
+  const reminders = new Map();
+  for (const row of form.querySelectorAll(".reminder-row")) {
+    const date = row.querySelector('[name="reminderDate"]').value;
+    const field = row.querySelector('[name="reminderTime"]');
+    if (date > record.date) {
+      field.setCustomValidity("Hatırlatma tarihi önemli günden sonra olamaz.");
+      field.reportValidity();
+      return false;
+    }
+    reminders.set(date + "T" + field.value, { date, time: field.value });
+  }
+  const sorted = [...reminders.keys()].sort().map((key) => reminders.get(key));
+  const offset = existing?.remindGmtOffset ?? displayGmt;
+  if (sorted.length > 1) {
+    record.importantReminders = sorted;
+    record.remindGmtOffset = offset;
+  } else {
+    const [reminder] = sorted;
+    record.remindTime = reminder.time;
+    if (existing?.remindDate || existing?.importantReminders || existing?.date !== reminder.date ||
+        existing?.remindTime !== reminder.time || record.dateRule) {
+      record.remindDate = reminder.date;
+      record.remindGmtOffset = offset;
+    }
+  }
+  return true;
 }
 
 function openRecordEdit(kind, existing, slotTime, slotDate = selected) {
@@ -1284,6 +1377,7 @@ function saveForm(event) {
   const form = event.target;
   if (!form.matches("[data-form]")) return;
   event.preventDefault();
+  if (closingDialog) return;
   const data = new FormData(form);
   if (form.dataset.form === "pair") {
     changePairing(data.get("code")).catch(notifyFailure);
@@ -1361,21 +1455,8 @@ function saveForm(event) {
     kind === "event" ? timed(date, { title, ...clockValues(data), gmtOffset }) :
       allDay(date, title, kind, dateRule !== null || data.has("repeat"));
   if (dateRule) record.dateRule = dateRule;
-  if (kind === "important" && data.has("reminderEnabled")) {
-    const reminderDate = data.get("reminderDate");
-    const reminderTime = form.elements.reminderTime;
-    if (reminderDate > record.date) {
-      reminderTime.setCustomValidity("Hatırlatma tarihi önemli günden sonra olamaz.");
-      reminderTime.reportValidity();
-      return;
-    }
-    const existing = records.find((item) => item.id === existingId);
-    record.remindTime = reminderTime.value;
-    if (existing?.remindDate || existing?.date !== reminderDate || existing?.remindTime !== record.remindTime || dateRule) {
-      record.remindDate = reminderDate;
-      record.remindGmtOffset = existing?.remindGmtOffset ?? displayGmt;
-    }
-  }
+  if (kind === "important" && data.has("reminderEnabled") &&
+      !saveImportantReminders(form, record, records.find((item) => item.id === existingId))) return;
   if (kind === "event" && data.has("reminderEnabled")) {
     const reminders = new Set();
     for (const row of form.querySelectorAll(".reminder-row")) {
@@ -1425,8 +1506,9 @@ document.addEventListener("change", (event) => {
   const form = event.target.form;
   const fields = form.querySelector("[data-reminder-fields]");
   fields.hidden = fields.disabled = !event.target.checked;
-  if (event.target.checked && form.dataset.kind === "important" && !form.elements.reminderDate.value) {
-    form.elements.reminderDate.value = form.elements.date.value;
+  if (event.target.checked && form.dataset.kind === "important") {
+    const firstDate = fields.querySelector('[name="reminderDate"]');
+    if (!firstDate.value) firstDate.value = form.elements.date.value;
   }
 });
 schedule.addEventListener("keydown", (event) => {
@@ -1593,8 +1675,9 @@ document.addEventListener("click", (event) => {
       if (batchPreset.days.size) addPresetDates(batchPreset.type, [...batchPreset.days].sort().map(parseDate));
       break;
     case "add-reminder": {
-      const rows = button.form.querySelector(".reminder-rows");
-      rows.insertAdjacentHTML("beforeend", reminderRow());
+      const form = button.form;
+      const rows = form.querySelector(".reminder-rows");
+      rows.insertAdjacentHTML("beforeend", reminderRow({ date: form.dataset.kind === "important" ? form.elements.date.value : "" }));
       rows.lastElementChild.querySelector("input").focus();
       break;
     }
@@ -1691,12 +1774,22 @@ document.addEventListener("click", (event) => {
       location.reload();
       break;
     case "close":
-      dialog.close();
+      dismissDialog();
       break;
   }
 });
 dialog.addEventListener("click", (event) => {
-  if (event.target === dialog) dialog.close();
+  if (event.target === dialog) dismissDialog();
+});
+dialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  dismissDialog();
+});
+dialog.addEventListener("close", () => {
+  if (dialog.open) return;
+  dialogMotion?.cancel();
+  dialogMotion = undefined;
+  closingDialog = false;
 });
 start().catch((error) => {
   document.querySelector(".shell").inert = true;
@@ -1723,7 +1816,7 @@ document.addEventListener("visibilitychange", () => {
 
 window.takvimBack = () => {
   if (dialog.open) {
-    dialog.close();
+    dismissDialog();
     return true;
   }
   if (view !== "month") {

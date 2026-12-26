@@ -96,11 +96,27 @@ final class CalendarAlarms {
     }
 
     private static void importantNotices(List<Notice> result, JSONObject item, long from, Long until) throws Exception {
+        JSONArray reminders = item.optJSONArray("importantReminders");
+        String remindTime = item.optString("remindTime");
+        if (reminders == null && remindTime.isEmpty()) return;
         LocalDate original = LocalDate.parse(item.getString("date"));
-        LocalTime time = LocalTime.parse(item.getString("remindTime"));
+        if (reminders != null) {
+            ZoneOffset zone = ZoneOffset.ofTotalSeconds(item.getInt("remindGmtOffset") * 60);
+            for (int index = 0; index < reminders.length(); index++) {
+                JSONObject reminder = reminders.getJSONObject(index);
+                addImportantNotice(result, item, from, until, original, LocalDate.parse(reminder.getString("date")),
+                        LocalTime.parse(reminder.getString("time")), zone);
+            }
+            return;
+        }
         boolean dated = item.has("remindDate");
         LocalDate reminder = dated ? LocalDate.parse(item.getString("remindDate")) : original;
         ZoneId zone = dated ? ZoneOffset.ofTotalSeconds(item.getInt("remindGmtOffset") * 60) : ZoneId.systemDefault();
+        addImportantNotice(result, item, from, until, original, reminder, LocalTime.parse(remindTime), zone);
+    }
+
+    private static void addImportantNotice(List<Notice> result, JSONObject item, long from, Long until,
+                                           LocalDate original, LocalDate reminder, LocalTime time, ZoneId zone) throws Exception {
         if (!item.optBoolean("repeat")) {
             add(result, reminder.atTime(time).atZone(zone).toInstant().toEpochMilli(), from, until, item, "Önemli Gün", EVENT);
             return;
@@ -153,7 +169,7 @@ final class CalendarAlarms {
                         && end >= from && (until == null || end <= until)) {
                     result.add(new Notice(end, item, "Etkinlik sona erdi.", EVENT, true));
                 }
-            } else if ("important".equals(kind) && !item.optString("remindTime").isEmpty()) {
+            } else if ("important".equals(kind)) {
                 importantNotices(result, item, from, until);
             }
         }

@@ -84,7 +84,7 @@ final class CalendarStore {
 
     static void verify(JSONObject calendar) throws Exception {
         int version = calendar.optInt("version");
-        if (!"takvimim".equals(calendar.optString("format")) || version < 1 || version > 6
+        if (!"takvimim".equals(calendar.optString("format")) || version < 1 || version > 7
                 || calendar.optJSONArray("types") == null || calendar.optJSONArray("records") == null
                 || calendar.optJSONArray("routines") == null) {
             throw new IllegalArgumentException("Takvim dosyası bu sürümle uyumlu değil.");

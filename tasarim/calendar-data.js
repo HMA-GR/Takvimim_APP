@@ -125,6 +125,21 @@
           requireValue(item.remindDate <= item.date);
           item.remindGmtOffset = gmtOffset(value.remindGmtOffset);
         }
+        if (value.importantReminders != null) {
+          requireValue(item.kind === "important" && !item.remindTime && !item.remindDate &&
+            Array.isArray(value.importantReminders) && value.importantReminders.length > 1);
+          const reminders = new Map();
+          for (const reminder of value.importantReminders) {
+            requireValue(object(reminder));
+            const day = date(reminder.date);
+            const hour = time(reminder.time);
+            requireValue(day <= item.date);
+            reminders.set(day + "T" + hour, { date: day, time: hour });
+          }
+          requireValue(reminders.size === value.importantReminders.length);
+          item.importantReminders = [...reminders.keys()].sort().map((key) => reminders.get(key));
+          item.remindGmtOffset = gmtOffset(value.remindGmtOffset);
+        }
         return item;
       }
       item.start = instant(value.start);
@@ -160,7 +175,7 @@
   }
 
   function validate(input) {
-    requireValue(object(input) && input.format === "takvimim" && [1, 2, 3, 4, 5, 6].includes(input.version));
+    requireValue(object(input) && input.format === "takvimim" && [1, 2, 3, 4, 5, 6, 7].includes(input.version));
     const result = empty(input.version);
     for (const collection of COLLECTIONS) {
       requireValue(Array.isArray(input[collection]));
@@ -180,7 +195,8 @@
         );
         const value = entry.value === null ? null : normalizeItem(collection, entry.value);
         requireValue(value === null || value.id === entry.id);
-        if (value?.dateRule || value?.remindDate) result.version = 6;
+        if (value?.importantReminders) result.version = 7;
+        if (value?.dateRule || value?.remindDate) result.version = Math.max(result.version, 6);
         if (value?.gmtOffset != null) result.version = Math.max(result.version, 5);
         if (value?.remindersAt) result.version = Math.max(result.version, 4);
         if (value?.completed) result.version = Math.max(result.version, 3);
@@ -225,7 +241,9 @@
     const hasMultipleReminders = lists.records.some((record) => record.remindersAt != null);
     const hasEventZone = lists.records.some((record) => record.gmtOffset != null);
     const hasImportantDayDetails = lists.records.some((record) => record.dateRule != null || record.remindDate != null);
-    const version = hasImportantDayDetails ? 6 : hasEventZone ? 5 : hasMultipleReminders ? 4 : hasCompletedEvent ? 3 : hasCustomReminder ? 2 : 1;
+    const hasImportantReminders = lists.records.some((record) => record.importantReminders != null);
+    const version = hasImportantReminders ? 7 : hasImportantDayDetails ? 6 :
+      hasEventZone ? 5 : hasMultipleReminders ? 4 : hasCompletedEvent ? 3 : hasCustomReminder ? 2 : 1;
     const updated = empty(Math.max(previous.version, version));
     for (const collection of COLLECTIONS) {
       const old = new Map(previous[collection].map((entry) => [entry.id, entry]));

@@ -27,6 +27,30 @@ function change(previous, replica, items) {
   return Data.applyChanges(previous, { types: [], records: items, routines: [] }, replica);
 }
 
+test("multiple important-day reminders survive backup and sync alongside older records", () => {
+  const earlier = { date: "2027-05-07", time: "17:30" };
+  const sameDay = { date: "2027-05-09", time: "09:00" };
+  const important = {
+    id: "important", kind: "important", title: "Önemli Gün", tone: "sun",
+    date: "2027-05-09", repeat: true, dateRule: { month: 5, ordinal: 2, weekday: 0 },
+    importantReminders: [sameDay, earlier], remindGmtOffset: 180,
+  };
+  const older = {
+    id: "older", kind: "important", title: "Tek hatırlatma", tone: "sun",
+    date: "2027-06-10", remindDate: "2027-06-09", remindTime: "20:00", remindGmtOffset: 180,
+  };
+  const backup = Data.parse(JSON.stringify(change(Data.empty(), "phone", [important, older, { ...record(), gmtOffset: 180 }])));
+  assert.equal(backup.version, 7);
+  const merged = Data.merge(Data.empty(), backup, "windows").calendar;
+  const [restored, previous] = Data.values(merged, "records");
+  assert.deepEqual(restored.importantReminders, [earlier, sameDay]);
+  assert.equal(restored.remindGmtOffset, 180);
+  assert.equal(previous.remindDate, older.remindDate);
+  assert.equal(previous.remindTime, older.remindTime);
+  assert.throws(() => change(Data.empty(), "phone", [{ ...important, importantReminders: [sameDay, sameDay] }]));
+  assert.throws(() => change(Data.empty(), "phone", [{ ...important, importantReminders: [earlier, { ...sameDay, date: "2027-05-10" }] }]));
+});
+
 test("important days calculate annual dates and keep their dated reminders in backups and sync", () => {
   const secondSunday = { month: 5, ordinal: 2, weekday: 0 };
   const lastFebruary = { month: 2, ordinal: -1, weekday: null };
