@@ -521,7 +521,7 @@
         --tone-edge: #909db0;
       }
       .entry.done,
-      .past .entry[data-tone]:not([data-completed]),
+      .past .entry[data-tone],
       .record.done,
       .timeline-event.done::before {
         background: color-mix(in srgb, var(--tone-bg), var(--paper) 58%);
@@ -529,7 +529,7 @@
         border-left-color: color-mix(in srgb, var(--tone-dot), var(--paper) 35%);
       }
       .entry.done,
-      .past .entry[data-tone]:not([data-completed]),
+      .past .entry[data-tone],
       .record.done,
       .timeline-event.done {
         color: color-mix(in srgb, var(--tone-ink), var(--paper) 20%);

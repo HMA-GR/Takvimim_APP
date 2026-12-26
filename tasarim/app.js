@@ -423,7 +423,6 @@ function entriesOn(date) {
   });
 }
 function isPast(record, date, now) {
-  if (record.completed) return false;
   if (record.kind === "event") return record.end <= now;
   return date < midnight(now);
 }
@@ -454,7 +453,6 @@ function recordTarget(record) {
   return record.routineId ? `data-routine="${record.routineId}"` : `data-record="${record.id}"`;
 }
 function recordPrefix(record, date) {
-  if (record.completed) return "✓ ";
   if (record.routineId || record.kind !== "event") return recordIcon(record) + " ";
   return record.start < date ? "↪︎ " : "";
 }
@@ -462,9 +460,9 @@ function monthEntry(record, date, now) {
   const title = escapeText(record.title);
   const time = record.kind === "event" ? timeFormat.format(record.start) : "";
   const timeLabel = record.kind === "event" ? timeRange(record) : labels[record.kind];
-  return `<button type="button" class="entry ${isPast(record, date, now) ? "done" : ""}"
-    data-tone="${displayTone(record)}"${record.completed ? " data-completed" : ""} ${recordTarget(record)} data-context="${formatDate(date)}"
-    aria-label="${title}, ${dayFormat.format(date)}, ${timeLabel}" title="${title} · ${timeLabel}">
+  return `<button type="button" class="entry ${record.completed || isPast(record, date, now) ? "done" : ""}"
+    data-tone="${displayTone(record)}" ${recordTarget(record)} data-context="${formatDate(date)}"
+    aria-label="${title}, ${dayFormat.format(date)}, ${timeLabel}${record.completed ? ", Tamamlandı" : ""}" title="${title} · ${timeLabel}">
     <span class="entry-title">${recordPrefix(record, date)}${title}</span>
     ${time && record.start >= date ? `<time>${time}</time>` : ""}
   </button>`;
@@ -636,15 +634,15 @@ function timelineBlock(block, date, nextDate, now) {
     .filter(Boolean)
     .join(" · ");
   const visibleEndAt = Math.min(record.end, nextDate);
-  const past = !record.completed && visibleEndAt <= now;
+  const muted = record.completed || visibleEndAt <= now;
   return `<button type="button"
-    class="timeline-event ${past ? "done" : ""} ${end - start < shortBlockMinutes ? "compact" : ""}
+    class="timeline-event ${muted ? "done" : ""} ${end - start < shortBlockMinutes ? "compact" : ""}
       ${continuesIn ? "from-previous" : ""} ${continuesOut ? "to-next" : ""}"
     data-tone="${displayTone(record)}" ${recordTarget(record)} data-context="${formatDate(date)}"
-    ${record.completed ? "data-completed" : `data-end-at="${visibleEndAt - displayGmt * minuteMs}"`}
+    ${record.completed ? "" : `data-end-at="${visibleEndAt - displayGmt * minuteMs}"`}
     style="--start: ${start}; --duration: ${end - start}; --label-minutes: ${labelMinutes}; --column-left: ${lane["--column-left"]}; --column-width: ${lane["--column-width"]}"
-    aria-label="${title}${continuation ? ", " + continuation : ""}" title="${title}">
-    <strong class="timeline-card-text">${record.completed ? "✓ " : record.routineId ? "↻ " : ""}${title}</strong>
+    aria-label="${title}${continuation ? ", " + continuation : ""}${record.completed ? ", Tamamlandı" : ""}" title="${title}">
+    <strong class="timeline-card-text">${record.routineId ? "↻ " : ""}${title}</strong>
   </button>`;
 }
 
@@ -873,7 +871,7 @@ function restoreDialog() {
   return true;
 }
 
-function animateDialog(close) {
+function animateDialog(close, finishClose) {
   const current = dialogMotion && getComputedStyle(dialog);
   const resting = { transform: "none", opacity: 1 };
   const below = { transform: narrowScreen.matches ? "translateY(100%)" : "translateY(40px)", opacity: 0 };
@@ -882,7 +880,7 @@ function animateDialog(close) {
   dialogMotion = undefined;
   closingDialog = false;
   if (reducedMotion.matches || !dialog.animate) {
-    if (close) dialog.close();
+    if (close) finishClose();
     return;
   }
   closingDialog = close;
@@ -897,14 +895,26 @@ function animateDialog(close) {
     dialogMotion = undefined;
     closingDialog = false;
     if (close) {
-      dialog.close();
       motion.cancel();
+      finishClose();
     }
   };
 }
 
-function dismissDialog() {
-  if (dialog.open && !closingDialog) animateDialog(true);
+function dismissDialog(nextScreen) {
+  if (!dialog.open || closingDialog) return;
+  animateDialog(true, () => {
+    if (nextScreen) {
+      nextScreen();
+      if (dialog.open) animateDialog(false);
+    } else {
+      dialog.close();
+    }
+  });
+}
+
+function backInDialog() {
+  dismissDialog(dialogHistory.length ? restoreDialog : undefined);
 }
 function sheetRow(title, subtitle, action, tone, icon) {
   return `<button type="button" class="sheet-row" ${action} data-tone="${tone}">
@@ -927,8 +937,7 @@ function openEventMenu() {
     "Etkinlik Ekle",
     dayFormat.format(selected),
     `<div class="sheet-list">
-    ${sheetRow("Yeni etkinlik", "Saat, süre ve yer", 'data-action="event"', "red", "＋")}
-    ${sheetRow("Rutin Oluştur", "Ardışık günlerde tekrarlayan etkinlik", 'data-action="new-routine"', "blue", "↻")}</div>
+    ${sheetRow("Yeni etkinlik", "Saat, süre ve yer", 'data-action="event"', "red", "＋")}</div>
     <h3 class="section-title">Kayıtlı etkinlik tipleri</h3><div class="sheet-list">
     ${types.map((type) => sheetRow(type.title, type.time.replace(":", ".") + " · " + duration(type.minutes), `data-preset="${type.id}"`, type.tone, "◷")).join("") || '<p class="note">Henüz kayıtlı tip yok.</p>'}</div>
     ${types.length ? '<button type="button" class="control" data-action="batch-presets">Birden çok güne ekle</button>' : ""}
@@ -989,7 +998,7 @@ function addPresetDates(type, dates) {
   persist();
   hiddenKinds.delete("event");
   document.querySelector('[data-filter="event"]').setAttribute("aria-pressed", "true");
-  dialog.close();
+  dismissDialog();
   render();
   announce(entries.length === 1 ? type.title + " eklendi." : `${type.title}, ${entries.length} güne eklendi.`);
 }
@@ -1400,7 +1409,7 @@ async function applyBackup(replace) {
   putLists(working);
   storageStatus.textContent = "Cihaza kaydedildi";
   importedBackup = undefined;
-  if (dialog.open) dialog.close();
+  dismissDialog();
   announce("Yedek geri yüklendi.");
 }
 
@@ -1436,9 +1445,11 @@ function saveForm(event) {
     }
     if (wasToday) selected = midnight(wallTime(Date.now()));
     schedule.querySelector(".week-scroll")?.removeAttribute("data-week");
-    dialog.close();
     render();
-    schedule.querySelector('[data-action="display-gmt"]')?.focus({ preventScroll: true });
+    dialog.addEventListener("close", () => {
+      schedule.querySelector('[data-action="display-gmt"]')?.focus({ preventScroll: true });
+    }, { once: true });
+    dismissDialog();
     return;
   }
   const title = data.get("title").trim();
@@ -1455,8 +1466,10 @@ function saveForm(event) {
     if (index < 0) types.push(type);
     else types[index] = type;
     persist();
-    restoreDialog();
-    openTypes();
+    dismissDialog(() => {
+      restoreDialog();
+      openTypes();
+    });
     announce("Etkinlik tipi kaydedildi.");
     return;
   }
@@ -1485,7 +1498,7 @@ function saveForm(event) {
     if (index < 0) routines.push(routine);
     else routines[index] = routine;
     persist();
-    dialog.close();
+    dismissDialog();
     selectDay(date);
     announce("Rutin kaydedildi.");
     return;
@@ -1528,7 +1541,7 @@ function saveForm(event) {
     records[index] = record;
   }
   persist();
-  dialog.close();
+  dismissDialog();
   selectDay(kind === "event" ? midnight(wallTime(record.start)) : date);
   announce("Kayıt kaydedildi.");
 }
@@ -1568,7 +1581,7 @@ schedule.addEventListener("keydown", (event) => {
 });
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button") ?? event.target.closest(".cell")?.querySelector(".day-select");
-  if (!button) return;
+  if (!button || (closingDialog && dialog.contains(button))) return;
   if (button.dataset.slotTime) {
     openRecordEdit("event", undefined, button.dataset.slotTime, parseDate(button.dataset.slotDate));
     return;
@@ -1646,15 +1659,17 @@ document.addEventListener("click", (event) => {
     const index = types.findIndex((item) => item.id === deleteType);
     if (index >= 0) types.splice(index, 1);
     persist();
-    restoreDialog();
-    openTypes();
+    dismissDialog(() => {
+      restoreDialog();
+      openTypes();
+    });
     announce("Etkinlik tipi silindi.");
   }
   if (deleteRecord) {
     const index = records.findIndex((item) => item.id === deleteRecord);
     if (index >= 0) records.splice(index, 1);
     persist();
-    dialog.close();
+    dismissDialog();
     render();
     announce("Kayıt silindi.");
   }
@@ -1676,8 +1691,10 @@ document.addEventListener("click", (event) => {
     if (index >= 0) routines.splice(index, 1);
     persist();
     render();
-    dialogHistory.length = 0;
-    openRoutines();
+    dismissDialog(() => {
+      dialogHistory.length = 0;
+      openRoutines();
+    });
     announce("Rutin silindi.");
   }
   switch (action) {
@@ -1825,7 +1842,7 @@ document.addEventListener("click", (event) => {
       );
       break;
     case "dialog-back":
-      if (!restoreDialog()) dismissDialog();
+      backInDialog();
       break;
     case "import-replace":
       applyBackup(true).catch(notifyFailure);
@@ -1877,7 +1894,7 @@ document.addEventListener("visibilitychange", () => {
 
 window.takvimBack = () => {
   if (dialog.open) {
-    if (!closingDialog && !restoreDialog()) dismissDialog();
+    backInDialog();
     return true;
   }
   if (view !== "month") {

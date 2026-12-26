@@ -4,12 +4,12 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.8.2](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.8.2)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.8.3](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.8.3)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.8.2-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. |
-| Windows x64 | `Takvimim-1.8.2-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.8.3-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. |
+| Windows x64 | `Takvimim-1.8.3-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
@@ -22,10 +22,10 @@ Paketleri GitHub Releases sayfasından indir. [Takvimim 1.8.2](https://github.co
 - **Ekle → Etkinlik** altında tek seferlik bir etkinlik oluşturabilir veya kayıtlı bir etkinlik tipini doğrudan seçebilirsin. Etkinliklerde yer, süre, not ve bildirim tercihleri düzenlenebilir.
 - **Ekle → Etkinlik → Birden çok güne ekle** yolundan bir etkinlik tipi seç. Aylar arasında gezerek istediğin günleri işaretle ve **Seçili günlere ekle** seçeneğine dokun.
 - **Etkinlik öncesi bildirim ver** seçeneğini işaretleyip bildirimin tarihini ve saatini seç. **Bildirim ekle** ile başka zamanlar ekleyebilirsin. Bitiş bildirimi ayrı kalır ve önceki hatırlatmalar korunur.
-- **Rutin Oluştur** başlangıç günü dahil olmak üzere belirlediğin gün sayısı kadar her gün bir etkinlik gösterir. **Rutinlerini gör** menüsü mevcut rutinleri ve kalan gün sayısını listeler.
+- Alt menüdeki zincir simgesinden **Rutinlerini gör → Rutin Oluştur** yolunu izleyebilirsin. Rutin, başlangıç günü dahil belirlediğin gün sayısı kadar her gün bir etkinlik gösterir.
 - Türkiye resmî tatilleri takvimde turkuaz renkte otomatik görünür. Yarım günler başlangıç saatiyle gösterilir.
 - **Önemli Gün** için sabit tarih veya **Detaylı Ekle** ile her yıl yeniden hesaplanan bir gün seçebilirsin. Örneğin Mayıs’ın ikinci pazarı ya da Şubat’ın son günü. Her hatırlatmanın tarihini ve saatini seçebilir, **Bildirim ekle** ile başka hatırlatmalar ekleyebilirsin. Yıllık tekrarda her hatırlatma, önemli günden seçtiğin kadar gün önce ve aynı saatte verilir.
-- Yeni etkinliklerin varsayılan rengi kırmızıdır. Kayıt sırasında renk seçebilirsin. Android’de **Bitişte bildir** seçili etkinliğin bildiriminden **Tamamlandı** seçildiğinde etkinlik yeşile döner.
+- Yeni etkinliklerin varsayılan rengi kırmızıdır. Kayıt sırasında renk seçebilirsin. Android’de bitiş bildiriminden **Tamamlandı** seçilen etkinlik takvimde soluk yeşil görünür.
 - **JSON yedeği** ile takvimi bir dosyaya aktarabilirsin. İçe aktarırken birleştirme ya da takvimi tümüyle değiştirme seçeneği vardır. Yedek, yer ve not gibi alanları da içerir.
 - Android’de etkinlik ve rutin bildirimleri ayrı bildirim kanallarıdır. Bildirim izinlerini Android’in Takvimim için sunduğu uygulama ayarlarından yönetebilirsin. **Tam zamanında bildirim** izni kapalıysa Android bildirimi geciktirebilir. Windows yalnızca takvim verisini gösterir.
 
