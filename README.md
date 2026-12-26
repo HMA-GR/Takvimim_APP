@@ -4,16 +4,16 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.7.3](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.7.3)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.7.4](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.7.4)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.7.3-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
-| Windows x64 | `Takvimim-1.7.3-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.7.4-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
+| Windows x64 | `Takvimim-1.7.4-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
-- **Şimdi**, bugünün gün görünümünü açar ve geçerli saat çizgisini ortalar.
+- Okların arasındaki **Şimdi** düğmesi bugünün gün görünümünü açar ve geçerli saat çizgisini ortalar.
 - Takvim alanında sola kaydırarak sonraki güne, haftaya veya aya geçebilirsin. Sağa kaydırmak önceki dönemi açar.
 - Haftadaki **GMT** düğmesi Ay, Hafta ve Gün görünümlerinin saat dilimini değiştirir. Etkinlik formundaki **GMT** ise yalnızca o etkinliğin başlangıç tarih ve saatini yorumlar. İki ayar da başlangıçta GMT+3’tür. Örneğin GMT+0’da 20.00’ye kaydedilen etkinlik GMT+3 takviminde 23.00’te görünür. Saat dilimleri sabit GMT farklarıdır.
 - Gün veya Hafta görünümünde boş bir saat dilimine tıklayınca etkinlik formu o gün ve başlangıç saatiyle açılır. Çizelgeler yarım saatlik dilimlere ayrılmıştır.

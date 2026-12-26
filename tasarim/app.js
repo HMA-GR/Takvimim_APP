@@ -1489,9 +1489,6 @@ document.addEventListener("click", (event) => {
     announce("Rutin silindi.");
   }
   switch (action) {
-    case "calendar":
-      chooseView("month");
-      break;
     case "today":
       showNow();
       break;
