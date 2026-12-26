@@ -190,7 +190,6 @@
         margin-top: 3px;
       }
       .top-controls,
-      .month-nav,
       .view-switch {
         display: flex;
         align-items: center;
@@ -199,25 +198,20 @@
       .top > h1 {
         margin-right: auto;
       }
-      .view-switch,
-      .month-nav {
+      .view-switch {
         gap: 2px;
       }
-      .view-switch button,
-      .plain-icon {
+      .view-switch button {
         border: 0;
         background: transparent;
         color: var(--muted);
-      }
-      .view-switch button {
         position: relative;
         min-height: 40px;
         padding: 6px 10px;
         font-weight: 700;
       }
       .view-switch button:hover,
-      .view-switch button[aria-pressed="true"],
-      .plain-icon:hover {
+      .view-switch button[aria-pressed="true"] {
         color: var(--accent);
       }
       .view-switch button[aria-pressed="true"]::after {
@@ -226,27 +220,6 @@
         inset: auto 10px 3px;
         height: 2px;
         background: currentColor;
-      }
-      .plain-icon {
-        display: grid;
-        place-items: center;
-        min-width: 40px;
-        min-height: 44px;
-        padding: 0;
-      }
-      .plain-icon svg {
-        width: 21px;
-        height: 21px;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 3.25;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      .notification-button svg {
-        width: 23px;
-        height: 23px;
-        stroke-width: 1.9;
       }
       .control,
       .primary,
@@ -1271,9 +1244,6 @@
           flex: 1;
           min-width: 0;
         }
-        .notification-button {
-          flex: none;
-        }
         .top-controls {
           width: 100%;
           justify-content: space-between;
@@ -1289,12 +1259,6 @@
         }
         .top-controls {
           gap: 4px;
-        }
-        .month-nav {
-          gap: 0;
-        }
-        .month-nav .plain-icon {
-          min-width: 38px;
         }
         .control {
           padding: 5px 8px;
@@ -1460,24 +1424,13 @@
       <main>
         <header class="top">
           <h1 id="period-title" tabindex="-1"></h1>
-          <button type="button" class="plain-icon notification-button" data-action="notifications" aria-label="Bildirimler" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9M10 21h4"/></svg>
-          </button>
           <div class="top-controls">
             <div class="view-switch" role="group" aria-label="Takvim görünümü">
               <button type="button" data-view-mode="month" aria-pressed="true">Ay</button>
               <button type="button" data-view-mode="week" aria-pressed="false">Hafta</button>
               <button type="button" data-view-mode="day" aria-pressed="false">Gün</button>
             </div>
-            <div class="month-nav">
-              <button type="button" class="plain-icon" data-action="prev" aria-label="Önceki ay">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
-              </button>
-              <button type="button" class="control now-button" data-action="today">Şimdi</button>
-              <button type="button" class="plain-icon" data-action="next" aria-label="Sonraki ay">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
-              </button>
-            </div>
+            <button type="button" class="control now-button" data-action="today">Şimdi</button>
             <nav class="calendar-actions" aria-label="Takvim işlemleri">
               <button type="button" class="add-action" data-action="add" aria-label="Ekle" title="Ekle">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>

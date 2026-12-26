@@ -50,7 +50,6 @@ const dayFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "nume
 const weekDateFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "long" });
 const shortDate = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "short" });
 const weekdayFormat = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", weekday: "short" });
-const viewLabels = { month: "ay", week: "hafta", day: "gün" };
 const hiddenKinds = new Set();
 
 function civilDate(year, month, day, hours = 0, minutes = 0) {
@@ -318,7 +317,6 @@ function persist() {
 async function start() {
   const androidLayout = Platform.kind === "android" || (isPreview && previewParams.get("cihaz") === "android");
   document.documentElement.dataset.syncDevice = androidLayout ? "monitor" : "phone";
-  document.querySelector('[data-action="notifications"]').hidden = Platform.kind === "windows";
   if (showcase) {
     render();
     return;
@@ -744,8 +742,6 @@ function render(instant = new Date()) {
   for (const button of document.querySelectorAll("[data-view-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.viewMode === view));
   }
-  document.querySelector('[data-action="prev"]').setAttribute("aria-label", "Önceki " + viewLabels[view]);
-  document.querySelector('[data-action="next"]').setAttribute("aria-label", "Sonraki " + viewLabels[view]);
   if (view === "month") renderMonth(now);
   else if (view === "day") renderDay(now);
   else renderWeek(now);
@@ -1156,23 +1152,6 @@ async function changePairing(data) {
   await showSync();
 }
 
-async function showNotifications() {
-  if (isPreview) {
-    showDialog("Bildirimler", "Bildirim izinlerini Takvimim’in Android uygulamasında yönetebilirsin.", "");
-    return;
-  }
-  const status = await Platform.call("notificationStatus");
-  showDialog(
-    "Bildirimler",
-    "",
-    `<div class="sheet-list">
-    <p>${status.allowed ? "Takvimim telefon bildirimi gönderebilir." : "Takvimim için telefon bildirim izni kapalı."}</p>
-    ${status.allowed ? "" : '<button type="button" class="primary" data-action="notification-permission">Bildirim iznini aç</button>'}
-    <p class="note">${status.exact ? "Bildirimler seçilen saat için ayarlanır." : "Tam zamanında bildirimler kapalı. Android bildirimleri geciktirebilir."}</p>
-    ${status.exact ? "" : '<button type="button" class="control" data-action="alarm-permission">Tam zamanında bildirime izin ver</button>'}</div>`,
-  );
-}
-
 function showBackup() {
   showDialog(
     "JSON yedeği",
@@ -1492,12 +1471,6 @@ document.addEventListener("click", (event) => {
     case "today":
       showNow();
       break;
-    case "prev":
-      navigate(-1);
-      break;
-    case "next":
-      navigate(1);
-      break;
     case "add":
       openAddMenu();
       break;
@@ -1597,15 +1570,6 @@ document.addEventListener("click", (event) => {
     case "sync-now":
       syncNow().catch(notifyFailure);
       break;
-    case "notifications":
-      showNotifications().catch(notifyFailure);
-      break;
-    case "notification-permission":
-      Platform.call("requestNotifications").then(showNotifications).catch(notifyFailure);
-      break;
-    case "alarm-permission":
-      Platform.call("requestExactAlarm").catch(notifyFailure);
-      break;
     case "import":
       readBackup().catch(notifyFailure);
       break;
@@ -1676,9 +1640,6 @@ window.takvimBack = () => {
 window.takvimResume = () => {
   refreshCalendarTime();
   window.takvimCalendarChanged();
-  if (dialog.open && document.querySelector("#dialog-title").textContent === "Bildirimler") {
-    showNotifications().catch(notifyFailure);
-  }
 };
 window.takvimCalendarChanged = () => {
   if (Platform.kind === "android") refreshStoredCalendar().catch(notifyFailure);

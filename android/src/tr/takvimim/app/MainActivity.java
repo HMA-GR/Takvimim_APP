@@ -1,14 +1,11 @@
 package tr.takvimim.app;
 
-import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
@@ -47,14 +44,13 @@ public final class MainActivity extends Activity {
         assets.put("/fonts/Ubuntu-Bold.ttf", "font/ttf");
         ASSETS = Collections.unmodifiableMap(assets);
     }
-    private static final int IMPORT = 101, EXPORT = 102, NOTIFICATIONS = 103;
+    private static final int IMPORT = 101, EXPORT = 102;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private WebView view;
     private CalendarStore store;
     private LanClient lan;
     private String documentRequest;
     private String documentContents;
-    private String permissionRequest;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -165,21 +161,6 @@ public final class MainActivity extends Activity {
                             CalendarAlarms.schedule(getApplicationContext());
                             reply(id, result, null);
                             return;
-                        case "notificationStatus":
-                            reply(id, notificationStatus(), null);
-                            return;
-                        case "requestNotifications":
-                            runOnUiThread(() -> requestNotifications(id));
-                            return;
-                        case "requestExactAlarm":
-                            runOnUiThread(() -> {
-                                if (Build.VERSION.SDK_INT >= 31 && !CalendarAlarms.canExact(MainActivity.this)) {
-                                    startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                            Uri.parse("package:" + getPackageName())));
-                                }
-                                reply(id, true, null);
-                            });
-                            return;
                         case "import":
                             runOnUiThread(() -> chooseDocument(id, null));
                             return;
@@ -230,45 +211,6 @@ public final class MainActivity extends Activity {
                         + JSONObject.quote(result.toString()) + "))", null);
             } catch (Exception ignored) {
                 // The user may already have closed the calendar.
-            }
-        });
-    }
-
-    private JSONObject notificationStatus() throws Exception {
-        return new JSONObject().put("allowed", CalendarAlarms.canNotify(this)).put("exact", CalendarAlarms.canExact(this));
-    }
-
-    private void requestNotifications(String id) {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                && (!getPreferences(MODE_PRIVATE).getBoolean("askedNotifications", false)
-                || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
-            permissionRequest = id;
-            getPreferences(MODE_PRIVATE).edit().putBoolean("askedNotifications", true).apply();
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS);
-            return;
-        }
-        if (!CalendarAlarms.canNotify(this)) {
-            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
-        }
-        try {
-            reply(id, notificationStatus(), null);
-        } catch (Exception error) {
-            reply(id, null, message(error));
-        }
-    }
-
-    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode != NOTIFICATIONS || permissionRequest == null) return;
-        String id = permissionRequest;
-        permissionRequest = null;
-        worker.execute(() -> {
-            CalendarAlarms.schedule(getApplicationContext());
-            try {
-                reply(id, notificationStatus(), null);
-            } catch (Exception error) {
-                reply(id, null, message(error));
             }
         });
     }

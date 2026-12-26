@@ -4,17 +4,17 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.7.4](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.7.4)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.7.5](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.7.5)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.7.4-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. Telefon bildirimlerini çan simgesinden yönetebilirsin. |
-| Windows x64 | `Takvimim-1.7.4-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.7.5-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. |
+| Windows x64 | `Takvimim-1.7.5-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
-- Okların arasındaki **Şimdi** düğmesi bugünün gün görünümünü açar ve geçerli saat çizgisini ortalar.
-- Takvim alanında sola kaydırarak sonraki güne, haftaya veya aya geçebilirsin. Sağa kaydırmak önceki dönemi açar.
+- **Şimdi** düğmesi bugünün gün görünümünü açar ve geçerli saat çizgisini ortalar.
+- Takvim alanında sola kaydırarak sonraki güne, haftaya veya aya geçebilirsin. Sağa kaydırmak önceki dönemi açar. Fareyle de takvim alanını sağa veya sola sürükleyebilirsin.
 - Haftadaki **GMT** düğmesi Ay, Hafta ve Gün görünümlerinin saat dilimini değiştirir. Etkinlik formundaki **GMT** ise yalnızca o etkinliğin başlangıç tarih ve saatini yorumlar. İki ayar da başlangıçta GMT+3’tür. Örneğin GMT+0’da 20.00’ye kaydedilen etkinlik GMT+3 takviminde 23.00’te görünür. Saat dilimleri sabit GMT farklarıdır.
 - Gün veya Hafta görünümünde boş bir saat dilimine tıklayınca etkinlik formu o gün ve başlangıç saatiyle açılır. Çizelgeler yarım saatlik dilimlere ayrılmıştır.
 - Gün ve Hafta görünümlerinde etkinliğe tıklayarak saat ve yer bilgilerini açabilirsin.
@@ -25,7 +25,7 @@ Paketleri GitHub Releases sayfasından indir. [Takvimim 1.7.4](https://github.co
 - Türkiye resmî tatilleri takvimde turkuaz renkte otomatik görünür. Yarım günler başlangıç saatiyle gösterilir. **Önemli Gün** elle eklenir ve yıllık tekrar seçilebilir.
 - Yeni etkinliklerin varsayılan rengi kırmızıdır. Kayıt sırasında renk seçebilirsin. Android’de **Bitişte bildir** seçili etkinliğin bildiriminden **Tamamlandı** seçildiğinde etkinlik yeşile döner.
 - **JSON yedeği** ile takvimi bir dosyaya aktarabilirsin. İçe aktarırken birleştirme ya da takvimi tümüyle değiştirme seçeneği vardır. Yedek, yer ve not gibi alanları da içerir.
-- Android’de etkinlik ve rutin bildirimleri ayrı bildirim kanallarıdır. **Tam zamanında bildirim** izni kapalıysa Android bildirimi geciktirebilir. Windows yalnızca takvim verisini gösterir.
+- Android’de etkinlik ve rutin bildirimleri ayrı bildirim kanallarıdır. Bildirim izinlerini Android’in Takvimim için sunduğu uygulama ayarlarından yönetebilirsin. **Tam zamanında bildirim** izni kapalıysa Android bildirimi geciktirebilir. Windows yalnızca takvim verisini gösterir.
 
 ### Android ve Windows arasında eşitleme
 
