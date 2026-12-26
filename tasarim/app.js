@@ -5,12 +5,16 @@ const calendar = document.querySelector("#calendar");
 const schedule = document.querySelector("#schedule");
 const dialog = document.querySelector("#dialog");
 const dialogBody = document.querySelector("#dialog-body");
+const dialogTitle = document.querySelector("#dialog-title");
+const dialogSubtitle = document.querySelector("#dialog-subtitle");
+const dialogHistory = [];
 const toast = document.querySelector("#toast");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const narrowScreen = window.matchMedia("(max-width: 680px)");
 let calendarMotion = [];
 let dialogMotion;
 let closingDialog = false;
+const calendarHistory = [];
 const Data = window.CalendarData;
 const Platform = window.TakvimPlatform;
 const isPreview = Platform.kind === "preview";
@@ -507,9 +511,20 @@ function scheduleRecord(record, date, now) {
     <span><strong>${escapeText(record.title)}</strong><small>${summary}</small></span>
     <span class="arrow" aria-hidden="true">›</span></button>`;
 }
-function chooseView(next, focus = false, now) {
+function chooseView(next, focus = false, now, date = selected) {
+  if (next === "month") {
+    calendarHistory.length = 0;
+  } else if (next !== view) {
+    const scroller = schedule.querySelector(".timeline-scroll");
+    calendarHistory.push({ view, date: selected, scrollTop: scroller?.scrollTop, scrollStyle: scroller?.style.cssText });
+  }
+  displayView(next, focus, now, date);
+}
+
+function displayView(next, focus, now, date) {
   const changed = view !== next;
   view = next;
+  selected = date;
   render(now);
   if (focus) periodTitle.focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -529,8 +544,7 @@ function animateCalendar(direction = 0) {
 }
 function showNow() {
   const now = new Date();
-  selected = midnight(wallTime(now));
-  chooseView("day", true, now);
+  chooseView("day", true, now, midnight(wallTime(now)));
 
   const scroller = schedule.querySelector(".timeline-scroll");
   const track = scroller.querySelector(".timeline-track");
@@ -821,10 +835,11 @@ function announce(message) {
 }
 function showDialog(title, subtitle, contents, layout = "") {
   dialog.dataset.layout = layout;
-  document.querySelector("#dialog-title").textContent = title;
-  document.querySelector("#dialog-subtitle").textContent = subtitle;
+  dialogTitle.textContent = title;
+  dialogSubtitle.textContent = subtitle;
   dialogBody.innerHTML = contents;
   if (!dialog.open) {
+    dialogHistory.length = 0;
     dialogMotion?.cancel();
     dialogMotion = undefined;
     dialog.showModal();
@@ -832,6 +847,30 @@ function showDialog(title, subtitle, contents, layout = "") {
   } else if (closingDialog) {
     animateDialog(false);
   }
+}
+
+function rememberDialog(trigger = document.activeElement) {
+  if (!dialog.open || closingDialog) return;
+  dialogHistory.push({
+    title: dialogTitle.textContent,
+    subtitle: dialogSubtitle.textContent,
+    layout: dialog.dataset.layout,
+    contents: Array.from(dialogBody.childNodes),
+    scrollTop: dialogBody.scrollTop,
+    focus: dialog.contains(trigger) ? trigger : null,
+  });
+}
+
+function restoreDialog() {
+  const previous = dialogHistory.pop();
+  if (!previous) return false;
+  dialogTitle.textContent = previous.title;
+  dialogSubtitle.textContent = previous.subtitle;
+  dialog.dataset.layout = previous.layout;
+  dialogBody.replaceChildren(...previous.contents);
+  dialogBody.scrollTop = previous.scrollTop;
+  previous.focus?.focus({ preventScroll: true });
+  return true;
 }
 
 function animateDialog(close) {
@@ -1343,9 +1382,11 @@ function importSummary() {
 }
 
 async function readBackup() {
+  const origin = dialogBody.firstElementChild;
   const text = await Platform.call("import");
-  if (text === null) return;
+  if (text === null || !dialog.open || closingDialog || dialogBody.firstElementChild !== origin) return;
   importedBackup = Data.parse(text);
+  rememberDialog();
   importSummary();
 }
 
@@ -1414,6 +1455,7 @@ function saveForm(event) {
     if (index < 0) types.push(type);
     else types[index] = type;
     persist();
+    restoreDialog();
     openTypes();
     announce("Etkinlik tipi kaydedildi.");
     return;
@@ -1534,6 +1576,7 @@ document.addEventListener("click", (event) => {
   if (button.dataset.batchType) {
     const type = types.find((item) => item.id === button.dataset.batchType);
     if (!type) return;
+    rememberDialog(button);
     const month = civilDate(selected.getUTCFullYear(), selected.getUTCMonth(), 1);
     batchPreset = { type, month, days: new Set([formatDate(selected)]) };
     renderBatchDates('[data-batch-date][aria-pressed="true"]');
@@ -1569,8 +1612,7 @@ document.addEventListener("click", (event) => {
       .catch(notifyFailure);
   if (viewMode) chooseView(viewMode);
   if (date) {
-    selected = parseDate(date);
-    chooseView("day", true);
+    chooseView("day", true, undefined, parseDate(date));
   }
   if (record) {
     const item = records.find((current) => current.id === record);
@@ -1581,7 +1623,10 @@ document.addEventListener("click", (event) => {
   }
   if (routine) {
     const item = routines.find((current) => current.id === routine);
-    if (item) openRoutineEdit(item);
+    if (item) {
+      rememberDialog(button);
+      openRoutineEdit(item);
+    }
   }
   if (filter) {
     if (hiddenKinds.has(filter)) hiddenKinds.delete(filter);
@@ -1593,11 +1638,15 @@ document.addEventListener("click", (event) => {
     const item = types.find((current) => current.id === preset);
     if (item) addPresetDates(item, [selected]);
   }
-  if (type) openTypeEdit(types.find((item) => item.id === type));
+  if (type) {
+    rememberDialog(button);
+    openTypeEdit(types.find((item) => item.id === type));
+  }
   if (deleteType) {
     const index = types.findIndex((item) => item.id === deleteType);
     if (index >= 0) types.splice(index, 1);
     persist();
+    restoreDialog();
     openTypes();
     announce("Etkinlik tipi silindi.");
   }
@@ -1611,20 +1660,23 @@ document.addEventListener("click", (event) => {
   }
   if (confirmRoutine) {
     const item = routines.find((current) => current.id === confirmRoutine);
-    if (item)
+    if (item) {
+      rememberDialog(button);
       showDialog(
         "Rutini sil",
         item.title,
         `<p>Bu rutinin takvimdeki tüm tekrarları silinecek.</p>
-      <div class="actions"><button type="button" class="control" data-routine="${item.id}">Vazgeç</button>
+      <div class="actions"><button type="button" class="control" data-action="dialog-back">Vazgeç</button>
         <button type="button" class="danger" data-delete-routine="${item.id}">Tüm tekrarları sil</button></div>`,
       );
+    }
   }
   if (deleteRoutine) {
     const index = routines.findIndex((item) => item.id === deleteRoutine);
     if (index >= 0) routines.splice(index, 1);
     persist();
     render();
+    dialogHistory.length = 0;
     openRoutines();
     announce("Rutin silindi.");
   }
@@ -1653,6 +1705,7 @@ document.addEventListener("click", (event) => {
       openAddMenu();
       break;
     case "events":
+      rememberDialog(button);
       openEventMenu();
       break;
     case "display-gmt":
@@ -1662,6 +1715,7 @@ document.addEventListener("click", (event) => {
           <div class="actions"><button type="submit" class="primary">Uygula</button></div></form>`, "entry");
       break;
     case "batch-presets":
+      rememberDialog(button);
       openBatchPresets();
       break;
     case "batch-prev":
@@ -1700,19 +1754,23 @@ document.addEventListener("click", (event) => {
       break;
     }
     case "types":
+      rememberDialog(button);
       openTypes();
       break;
     case "routines":
       openRoutines();
       break;
     case "new-routine":
+      rememberDialog(button);
       openRoutineEdit();
       break;
     case "new-type":
+      rememberDialog(button);
       openTypeEdit();
       break;
     case "event":
     case "important":
+      rememberDialog(button);
       openRecordEdit(action);
       break;
     case "holiday-details":
@@ -1720,6 +1778,7 @@ document.addEventListener("click", (event) => {
         (window.TurkiyeTatilleri[context] ?? []).map((title) => `<p>${escapeText(title)}</p>`).join(""));
       break;
     case "day-records":
+      rememberDialog(button);
       showDialog(
         "Gün kaydı ekle",
         dayFormat.format(selected),
@@ -1756,16 +1815,17 @@ document.addEventListener("click", (event) => {
       applyBackup(false).catch(notifyFailure);
       break;
     case "import-replace-confirm":
+      rememberDialog(button);
       showDialog(
         "Mevcut takvimi değiştir",
         "",
         `<p>Bu cihazda yedekte olmayan kayıtlar silinir. Bu silmeler diğer cihazla eşitlenir.</p>
-        <div class="actions"><button type="button" class="control" data-action="import-summary">Vazgeç</button>
+        <div class="actions"><button type="button" class="control" data-action="dialog-back">Vazgeç</button>
         <button type="button" class="danger" data-action="import-replace">Değiştir</button></div>`,
       );
       break;
-    case "import-summary":
-      importSummary();
+    case "dialog-back":
+      if (!restoreDialog()) dismissDialog();
       break;
     case "import-replace":
       applyBackup(true).catch(notifyFailure);
@@ -1787,6 +1847,7 @@ dialog.addEventListener("cancel", (event) => {
 });
 dialog.addEventListener("close", () => {
   if (dialog.open) return;
+  dialogHistory.length = 0;
   dialogMotion?.cancel();
   dialogMotion = undefined;
   closingDialog = false;
@@ -1816,11 +1877,21 @@ document.addEventListener("visibilitychange", () => {
 
 window.takvimBack = () => {
   if (dialog.open) {
-    dismissDialog();
+    if (!closingDialog && !restoreDialog()) dismissDialog();
     return true;
   }
   if (view !== "month") {
-    chooseView("month");
+    const previous = calendarHistory.pop();
+    if (!previous) {
+      chooseView("month", true);
+      return true;
+    }
+    displayView(previous.view, true, undefined, previous.date);
+    if (previous.view !== "month" && previous.scrollTop !== undefined) {
+      const scroller = schedule.querySelector(".timeline-scroll");
+      scroller.style.cssText = previous.scrollStyle;
+      scroller.scrollTop = previous.scrollTop;
+    }
     return true;
   }
   return false;

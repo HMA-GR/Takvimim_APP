@@ -14,6 +14,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONObject;
 import org.json.JSONTokener;
@@ -51,6 +52,7 @@ public final class MainActivity extends Activity {
     private LanClient lan;
     private String documentRequest;
     private String documentContents;
+    private boolean backPending;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -101,6 +103,10 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
         view.loadUrl(PAGE);
     }
 
@@ -126,8 +132,15 @@ public final class MainActivity extends Activity {
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {
-        view.evaluateJavascript("window.takvimBack && window.takvimBack()", value -> {
-            if (!"true".equals(value)) super.onBackPressed();
+        handleBack();
+    }
+
+    private void handleBack() {
+        if (view == null || backPending || isFinishing()) return;
+        backPending = true;
+        view.evaluateJavascript("window.takvimBack?.()", value -> {
+            backPending = false;
+            if (view != null && !isFinishing() && "false".equals(value)) finish();
         });
     }
 

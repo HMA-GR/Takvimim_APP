@@ -1,6 +1,6 @@
 {
   "name": "takvimim",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "productName": "Takvimim",
   "description": "Yerel takvim ve ajanda",
   "main": "desktop/main.cjs",
