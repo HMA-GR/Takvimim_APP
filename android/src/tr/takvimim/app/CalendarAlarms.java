@@ -16,10 +16,14 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.time.Instant;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.MonthDay;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -77,6 +81,46 @@ final class CalendarAlarms {
         if (when >= from && (until == null || when <= until)) notices.add(new Notice(when, item, body, channel, false));
     }
 
+    private static LocalDate importantDate(int year, LocalDate original, JSONObject rule) throws Exception {
+        if (rule == null) {
+            return MonthDay.from(original).isValidYear(year) ? original.withYear(year) : null;
+        }
+        LocalDate month = LocalDate.of(year, rule.getInt("month"), 1);
+        int ordinal = rule.getInt("ordinal");
+        if (rule.isNull("weekday")) {
+            return ordinal == -1 ? month.with(TemporalAdjusters.lastDayOfMonth()) : month.withDayOfMonth(ordinal);
+        }
+        DayOfWeek weekday = DayOfWeek.of((rule.getInt("weekday") + 6) % 7 + 1);
+        return month.with(ordinal == -1 ? TemporalAdjusters.lastInMonth(weekday)
+                : TemporalAdjusters.dayOfWeekInMonth(ordinal, weekday));
+    }
+
+    private static void importantNotices(List<Notice> result, JSONObject item, long from, Long until) throws Exception {
+        LocalDate original = LocalDate.parse(item.getString("date"));
+        LocalTime time = LocalTime.parse(item.getString("remindTime"));
+        boolean dated = item.has("remindDate");
+        LocalDate reminder = dated ? LocalDate.parse(item.getString("remindDate")) : original;
+        ZoneId zone = dated ? ZoneOffset.ofTotalSeconds(item.getInt("remindGmtOffset") * 60) : ZoneId.systemDefault();
+        if (!item.optBoolean("repeat")) {
+            add(result, reminder.atTime(time).atZone(zone).toInstant().toEpochMilli(), from, until, item, "Önemli Gün", EVENT);
+            return;
+        }
+        long leadDays = ChronoUnit.DAYS.between(reminder, original);
+        LocalDate first = Instant.ofEpochMilli(from).atZone(zone).toLocalDate().plusDays(leadDays);
+        int firstYear = Math.max(original.getYear(), first.getYear());
+        int lastYear = until == null ? firstYear + 8 :
+                Instant.ofEpochMilli(until).atZone(zone).toLocalDate().plusDays(leadDays).getYear();
+        JSONObject rule = item.optJSONObject("dateRule");
+        for (int year = firstYear; year <= lastYear; year++) {
+            LocalDate occurrence = importantDate(year, original, rule);
+            if (occurrence == null) continue;
+            long when = occurrence.minusDays(leadDays).atTime(time).atZone(zone).toInstant().toEpochMilli();
+            if (when < from) continue;
+            add(result, when, from, until, item, "Önemli Gün", EVENT);
+            if (until == null) break;
+        }
+    }
+
     private static List<Notice> candidates(JSONObject calendar, long from, Long until) throws Exception {
         List<Notice> result = new ArrayList<>();
         JSONArray records = calendar.getJSONArray("records");
@@ -110,22 +154,7 @@ final class CalendarAlarms {
                     result.add(new Notice(end, item, "Etkinlik sona erdi.", EVENT, true));
                 }
             } else if ("important".equals(kind) && !item.optString("remindTime").isEmpty()) {
-                LocalDate original = LocalDate.parse(item.getString("date"));
-                LocalTime time = LocalTime.parse(item.getString("remindTime"));
-                if (item.optBoolean("repeat")) {
-                    int firstYear = Math.max(original.getYear(), day(from).getYear());
-                    int lastYear = until == null ? firstYear + 8 : day(until).getYear();
-                    for (int year = firstYear; year <= lastYear; year++) {
-                        if (!MonthDay.from(original).isValidYear(year)) continue;
-                        long when = millis(original.withYear(year), time);
-                        if (when >= from) {
-                            add(result, when, from, until, item, "Önemli Gün", EVENT);
-                            if (until == null) break;
-                        }
-                    }
-                } else {
-                    add(result, millis(original, time), from, until, item, "Önemli Gün", EVENT);
-                }
+                importantNotices(result, item, from, until);
             }
         }
 

@@ -58,6 +58,24 @@
     return parsed.toISOString();
   }
 
+  function annualDate(year, { month, ordinal, weekday }) {
+    const result = new Date(0);
+    if (ordinal === -1) {
+      result.setUTCFullYear(year, month, 0);
+      if (weekday !== null) result.setUTCDate(result.getUTCDate() - (result.getUTCDay() - weekday + 7) % 7);
+    } else {
+      result.setUTCFullYear(year, month - 1, 1);
+      const day = weekday === null ? ordinal : 1 + (weekday - result.getUTCDay() + 7) % 7 + 7 * (ordinal - 1);
+      result.setUTCDate(day);
+    }
+    return result;
+  }
+
+  function gmtOffset(value) {
+    requireValue(Number.isInteger(value) && value % 15 === 0 && value >= -720 && value <= 840);
+    return value;
+  }
+
   function normalizeItem(collection, value) {
     requireValue(
       object(value) && typeof value.id === "string" && ID.test(value.id) && Object.hasOwn(TONES, value.tone),
@@ -92,6 +110,21 @@
         item.date = date(value.date);
         item.repeat = value.repeat === true;
         item.remindTime = time(value.remindTime ?? "", true);
+        if (value.dateRule != null) {
+          requireValue(item.kind === "important" && item.repeat && object(value.dateRule));
+          const { month, ordinal, weekday } = value.dateRule;
+          requireValue(Number.isInteger(month) && month >= 1 && month <= 12 &&
+            [-1, 1, 2, 3, 4].includes(ordinal) &&
+            (weekday === null || Number.isInteger(weekday) && weekday >= 0 && weekday <= 6));
+          item.dateRule = { month, ordinal, weekday };
+          requireValue(annualDate(Number(item.date.slice(0, 4)), item.dateRule).toISOString().slice(0, 10) === item.date);
+        }
+        if (value.remindDate != null) {
+          requireValue(item.kind === "important" && item.remindTime !== "");
+          item.remindDate = date(value.remindDate);
+          requireValue(item.remindDate <= item.date);
+          item.remindGmtOffset = gmtOffset(value.remindGmtOffset);
+        }
         return item;
       }
       item.start = instant(value.start);
@@ -99,9 +132,7 @@
       const span = Date.parse(item.end) - Date.parse(item.start);
       requireValue(span > 0 && span <= 43200 * 60000);
       if (value.gmtOffset != null) {
-        requireValue(Number.isInteger(value.gmtOffset) && value.gmtOffset % 15 === 0 &&
-          value.gmtOffset >= -720 && value.gmtOffset <= 840);
-        item.gmtOffset = value.gmtOffset;
+        item.gmtOffset = gmtOffset(value.gmtOffset);
       }
       if (value.reminderAt != null) {
         item.reminderAt = instant(value.reminderAt);
@@ -129,7 +160,7 @@
   }
 
   function validate(input) {
-    requireValue(object(input) && input.format === "takvimim" && [1, 2, 3, 4, 5].includes(input.version));
+    requireValue(object(input) && input.format === "takvimim" && [1, 2, 3, 4, 5, 6].includes(input.version));
     const result = empty(input.version);
     for (const collection of COLLECTIONS) {
       requireValue(Array.isArray(input[collection]));
@@ -149,7 +180,8 @@
         );
         const value = entry.value === null ? null : normalizeItem(collection, entry.value);
         requireValue(value === null || value.id === entry.id);
-        if (value?.gmtOffset != null) result.version = 5;
+        if (value?.dateRule || value?.remindDate) result.version = 6;
+        if (value?.gmtOffset != null) result.version = Math.max(result.version, 5);
         if (value?.remindersAt) result.version = Math.max(result.version, 4);
         if (value?.completed) result.version = Math.max(result.version, 3);
         if (value?.reminderAt || (collection === "types" && value && !REMINDERS.has(value.reminder))) {
@@ -192,7 +224,8 @@
     const hasCompletedEvent = lists.records.some((record) => record.completed);
     const hasMultipleReminders = lists.records.some((record) => record.remindersAt != null);
     const hasEventZone = lists.records.some((record) => record.gmtOffset != null);
-    const version = hasEventZone ? 5 : hasMultipleReminders ? 4 : hasCompletedEvent ? 3 : hasCustomReminder ? 2 : 1;
+    const hasImportantDayDetails = lists.records.some((record) => record.dateRule != null || record.remindDate != null);
+    const version = hasImportantDayDetails ? 6 : hasEventZone ? 5 : hasMultipleReminders ? 4 : hasCompletedEvent ? 3 : hasCustomReminder ? 2 : 1;
     const updated = empty(Math.max(previous.version, version));
     for (const collection of COLLECTIONS) {
       const old = new Map(previous[collection].map((entry) => [entry.id, entry]));
@@ -266,5 +299,5 @@
     return validate(JSON.parse(text.replace(/^\uFEFF/, "")));
   }
 
-  return { COLLECTIONS, MAX_BYTES, TONES, empty, validate, parse, values, applyChanges, merge, ID };
+  return { COLLECTIONS, MAX_BYTES, TONES, empty, validate, parse, values, applyChanges, merge, annualDate, ID };
 });

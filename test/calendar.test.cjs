@@ -27,6 +27,43 @@ function change(previous, replica, items) {
   return Data.applyChanges(previous, { types: [], records: items, routines: [] }, replica);
 }
 
+test("important days calculate annual dates and keep their dated reminders in backups and sync", () => {
+  const secondSunday = { month: 5, ordinal: 2, weekday: 0 };
+  const lastFebruary = { month: 2, ordinal: -1, weekday: null };
+  const lastMonday = { month: 2, ordinal: -1, weekday: 1 };
+  const occurrence = (year, rule) => Data.annualDate(year, rule).toISOString().slice(0, 10);
+  assert.equal(occurrence(2026, secondSunday), "2026-05-10");
+  assert.equal(occurrence(2027, secondSunday), "2027-05-09");
+  assert.equal(occurrence(2027, lastFebruary), "2027-02-28");
+  assert.equal(occurrence(2028, lastFebruary), "2028-02-29");
+  assert.equal(occurrence(2028, lastMonday), "2028-02-28");
+
+  const specialDay = {
+    id: "important-day", kind: "important", title: "Özel gün", tone: "sun",
+    date: "2026-05-10", repeat: true, dateRule: secondSunday,
+    remindDate: "2026-05-08", remindTime: "17:30", remindGmtOffset: 180,
+  };
+  const legacy = {
+    id: "legacy-important-day", kind: "important", title: "Eski hatırlatma", tone: "sun",
+    date: "2026-12-21", repeat: false, remindTime: "08:00",
+  };
+  const saved = change(Data.empty(), "phone", [specialDay, { ...record(), gmtOffset: 180 }, legacy]);
+  const backup = Data.parse(JSON.stringify(saved));
+  const merged = Data.merge(Data.empty(), backup, "windows").calendar;
+  assert.deepEqual(merged, saved);
+  assert.equal(Data.validate({ ...saved, version: 1 }).version, 6);
+  const [restored, , old] = Data.values(merged, "records");
+  assert.deepEqual(restored.dateRule, secondSunday);
+  assert.equal(restored.remindDate, specialDay.remindDate);
+  assert.equal(restored.remindTime, specialDay.remindTime);
+  assert.equal(restored.remindGmtOffset, specialDay.remindGmtOffset);
+  assert.equal(old.remindTime, legacy.remindTime);
+  assert.equal(old.remindDate, undefined);
+  assert.throws(() => change(Data.empty(), "phone", [{ ...specialDay, remindDate: "2026-05-11" }]));
+  assert.throws(() => change(Data.empty(), "phone", [{ ...specialDay, dateRule: { ...secondSunday, ordinal: 5 } }]));
+  assert.throws(() => change(Data.empty(), "phone", [{ ...specialDay, date: "2026-05-09" }]));
+});
+
 test("repeated backup imports are idempotent, and a deleted record stays deleted", () => {
   const first = change(Data.empty(), "phone", [record()]);
   const tombstone = change(first, "windows", []);

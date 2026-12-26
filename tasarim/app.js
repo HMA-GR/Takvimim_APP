@@ -396,6 +396,7 @@ function entriesOn(date) {
     if (record.kind === "event") {
       return record.start < endsAt && record.end > startsAt ? [timedInDisplay(record)] : [];
     }
+    if (record.dateRule) return sameDay(Data.annualDate(date.getUTCFullYear(), record.dateRule), date) ? [record] : [];
     return (record.repeat ? record.date.slice(5) === dateKey.slice(5) : record.date === dateKey) ? [record] : [];
   });
   if (!hiddenKinds.has("holiday")) {
@@ -1030,6 +1031,59 @@ function openTypeEdit(existing) {
     "entry",
   );
 }
+
+function importantDateFields(date, record) {
+  const rule = record.dateRule;
+  const months = Array.from({ length: 12 }, (_, index) => [index + 1, monthFormat.format(civilDate(2026, index, 1))]);
+  const ordinals = [[1, "İlk"], [2, "İkinci"], [3, "Üçüncü"], [4, "Dördüncü"], [-1, "Son"]];
+  const weekdays = [["", "Günü"], [1, "Pazartesisi"], [2, "Salısı"], [3, "Çarşambası"], [4, "Perşembesi"],
+    [5, "Cuması"], [6, "Cumartesisi"], [0, "Pazarı"]];
+  const options = (choices, selectedValue) =>
+    choices.map(([value, label]) => `<option value="${value}" ${value === selectedValue ? "selected" : ""}>${label}</option>`).join("");
+  return `<div class="date-choice">
+    <label>Tarih<input name="date" type="date" value="${date}" ${rule ? "readonly" : "required"}></label>
+    <button type="button" class="control" data-action="date-rule" aria-controls="date-rule-fields" aria-expanded="${Boolean(rule)}">${rule ? "Sabit tarih" : "Detaylı Ekle"}</button>
+  </div>
+  <fieldset id="date-rule-fields" class="fields" ${rule ? "" : "hidden disabled"}>
+    <legend>Detaylı Ekle</legend>
+    <label>Ay<select name="ruleMonth">${options(months, rule?.month ?? Number(date.slice(5, 7)))}</select></label>
+    <div class="field-pair">
+      <label>Sıra<select name="ruleOrdinal">${options(ordinals, rule?.ordinal ?? 1)}</select></label>
+      <label>Gün<select name="ruleWeekday">${options(weekdays, rule?.weekday ?? "")}</select></label>
+    </div>
+    <p class="note">Seçtiğin gün her yıl takvime eklenir.</p>
+  </fieldset>`;
+}
+
+function importantReminder(record, date) {
+  const enabled = Boolean(record.remindTime);
+  return `<label class="check"><input name="reminderEnabled" type="checkbox" ${enabled ? "checked" : ""}> Hatırlatma ekle</label>
+    <fieldset data-reminder-fields ${enabled ? "" : "hidden disabled"}>
+      <legend>Hatırlatma · ${gmtLabel(record.remindGmtOffset ?? displayGmt)}</legend>
+      <div class="field-pair">
+        <label>Hatırlatma tarihi<input type="date" name="reminderDate" value="${record.remindDate ?? (enabled ? date : "")}" required></label>
+        <label>Hatırlatma saati<input type="time" name="reminderTime" value="${record.remindTime ?? ""}" required></label>
+      </div>
+    </fieldset>`;
+}
+
+function readDateRule(fields) {
+  return {
+    month: Number(fields.ruleMonth.value),
+    ordinal: Number(fields.ruleOrdinal.value),
+    weekday: fields.ruleWeekday.value === "" ? null : Number(fields.ruleWeekday.value),
+  };
+}
+
+function updateDateRule(form) {
+  const fields = form.elements;
+  const previous = fields.date.value;
+  const year = parseDate(fields.date.value || formatDate(selected)).getUTCFullYear();
+  fields.date.value = formatDate(Data.annualDate(year, readDateRule(fields)));
+  if (previous && fields.reminderDate.value === previous) fields.reminderDate.value = fields.date.value;
+  fields.reminderTime.setCustomValidity("");
+}
+
 function openRecordEdit(kind, existing, slotTime, slotDate = selected) {
   const eventGmt = existing?.gmtOffset ?? defaultGmt;
   const eventStart = existing?.start ?? (slotTime ? at(slotDate, slotTime, displayGmt) : null);
@@ -1053,12 +1107,12 @@ function openRecordEdit(kind, existing, slotTime, slotDate = selected) {
     existing?.start ? timeRange(timedInDisplay(existing)) : dayFormat.format(slotDate),
     `<form class="fields" data-form="record" data-kind="${kind}" data-id="${existing?.id ?? ""}">
     <label>Ad<input name="title" maxlength="80" value="${escapeText(record.title)}" required></label>
-    <label>Tarih<input name="date" type="date" value="${date}" required></label>
+    ${kind === "important" ? importantDateFields(date, record) : `<label>Tarih<input name="date" type="date" value="${date}" required></label>`}
     ${
       kind === "event"
         ? locationField(record.location) + clockFields(info, eventGmt) + eventReminder(info)
-        : `<label class="check"><input name="repeat" type="checkbox" ${record.repeat ? "checked" : ""}> Her yıl tekrarla</label>
-${kind === "important" ? `<label>Hatırlatma saati<input name="remindTime" type="time" value="${escapeText(record.remindTime ?? "")}"></label>` : ""}`
+        : `<label class="check" ${record.dateRule ? "hidden" : ""}><input name="repeat" type="checkbox" ${record.repeat ? "checked" : ""}> Her yıl tekrarla</label>
+${kind === "important" ? importantReminder(record, date) : ""}`
     }
     <label>Not<textarea name="note" rows="2" maxlength="500">${escapeText(record.note)}</textarea></label>
     ${kind === "event" && existing ? '<button type="button" class="text-button" data-action="day-records">Bu tarihe ayrı gün kaydı ekle</button>' : ""}
@@ -1301,9 +1355,27 @@ function saveForm(event) {
     return;
   }
   const kind = form.dataset.kind;
+  const dateRule = data.has("ruleMonth") ? readDateRule(form.elements) : null;
   const gmtOffset = Number(data.get("eventGmt"));
   const record =
-    kind === "event" ? timed(date, { title, ...clockValues(data), gmtOffset }) : allDay(date, title, kind, data.has("repeat"));
+    kind === "event" ? timed(date, { title, ...clockValues(data), gmtOffset }) :
+      allDay(date, title, kind, dateRule !== null || data.has("repeat"));
+  if (dateRule) record.dateRule = dateRule;
+  if (kind === "important" && data.has("reminderEnabled")) {
+    const reminderDate = data.get("reminderDate");
+    const reminderTime = form.elements.reminderTime;
+    if (reminderDate > record.date) {
+      reminderTime.setCustomValidity("Hatırlatma tarihi önemli günden sonra olamaz.");
+      reminderTime.reportValidity();
+      return;
+    }
+    const existing = records.find((item) => item.id === existingId);
+    record.remindTime = reminderTime.value;
+    if (existing?.remindDate || existing?.date !== reminderDate || existing?.remindTime !== record.remindTime || dateRule) {
+      record.remindDate = reminderDate;
+      record.remindGmtOffset = existing?.remindGmtOffset ?? displayGmt;
+    }
+  }
   if (kind === "event" && data.has("reminderEnabled")) {
     const reminders = new Set();
     for (const row of form.querySelectorAll(".reminder-row")) {
@@ -1325,7 +1397,6 @@ function saveForm(event) {
     else if (times.length > 1) record.remindersAt = times;
   }
   record.note = data.get("note");
-  record.remindTime = data.get("remindTime") ?? "";
   if (existingId) record.id = existingId;
   const index = records.findIndex((item) => item.id === record.id);
   if (index < 0) records.push(record);
@@ -1346,9 +1417,17 @@ document.addEventListener("input", (event) => {
   }
 });
 document.addEventListener("change", (event) => {
+  if (event.target.matches("#date-rule-fields select")) {
+    updateDateRule(event.target.form);
+    return;
+  }
   if (!event.target.matches('[name="reminderEnabled"]')) return;
-  const fields = event.target.form.querySelector("[data-reminder-fields]");
+  const form = event.target.form;
+  const fields = form.querySelector("[data-reminder-fields]");
   fields.hidden = fields.disabled = !event.target.checked;
+  if (event.target.checked && form.dataset.kind === "important" && !form.elements.reminderDate.value) {
+    form.elements.reminderDate.value = form.elements.date.value;
+  }
 });
 schedule.addEventListener("keydown", (event) => {
   const track = event.target.closest(".week-track");
@@ -1468,6 +1547,23 @@ document.addEventListener("click", (event) => {
     announce("Rutin silindi.");
   }
   switch (action) {
+    case "date-rule": {
+      const form = button.form;
+      const fields = form.querySelector("#date-rule-fields");
+      const open = fields.hidden;
+      fields.hidden = fields.disabled = !open;
+      form.elements.date.readOnly = open;
+      form.elements.repeat.closest("label").hidden = open;
+      button.setAttribute("aria-expanded", String(open));
+      button.textContent = open ? "Sabit tarih" : "Detaylı Ekle";
+      if (open) {
+        updateDateRule(form);
+        form.elements.ruleMonth.focus();
+      } else {
+        form.elements.date.focus();
+      }
+      break;
+    }
     case "today":
       showNow();
       break;
