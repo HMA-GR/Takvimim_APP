@@ -14,6 +14,7 @@ const narrowScreen = window.matchMedia("(max-width: 680px)");
 let calendarMotion = [];
 let dialogMotion;
 let closingDialog = false;
+let voiceAutoSave;
 const calendarHistory = [];
 const Data = window.CalendarData;
 const Platform = window.TakvimPlatform;
@@ -833,6 +834,7 @@ function announce(message) {
   }, 3400);
 }
 function showDialog(title, subtitle, contents, layout = "") {
+  cancelVoiceSave();
   dialog.dataset.layout = layout;
   dialogTitle.textContent = title;
   dialogSubtitle.textContent = subtitle;
@@ -904,6 +906,7 @@ function animateDialog(close, finishClose) {
 
 function dismissDialog(nextScreen) {
   if (!dialog.open || closingDialog) return;
+  cancelVoiceSave();
   animateDialog(true, () => {
     if (nextScreen) {
       nextScreen();
@@ -1250,6 +1253,7 @@ function openRecordEdit(kind, existing, slotTime, slotDate = selected, draft) {
     draft?.subtitle ?? (existing?.start ? timeRange(timedInDisplay(existing)) : dayFormat.format(slotDate)),
     `<form class="fields" data-form="record" data-kind="${kind}" data-id="${existing?.id ?? ""}">
     <label>Ad<input name="title" maxlength="80" value="${escapeText(record.title)}" required></label>
+    ${draft?.transcript ? `<p class="note">Duyulan komut: ${escapeText(draft.transcript)}</p><output class="note" data-voice-save></output>` : ""}
     ${kind === "important" ? importantDateFields(date, record) : `<label>Tarih<input name="date" type="date" value="${date}" required></label>`}
     ${
       kind === "event"
@@ -1273,19 +1277,86 @@ async function readVoiceDraft() {
   const type = types.find((item) => item.title.toLocaleLowerCase("tr-TR") === spoken.title.toLocaleLowerCase("tr-TR"));
   const time = spoken.invalidTime ? "" : spoken.time || type?.time || "09:00";
   const date = spoken.date ? parseDate(spoken.date) : today;
-  const subtitle = !spoken.date || !time ? "Tarihi ve saati kontrol edip eksik alanları doldur." :
-    "Sesli komutu kontrol edip kaydet.";
+  const start = spoken.date && time ? at(date, time, displayGmt) : null;
+  const hasSpokenNotifications = spoken.notificationsDisabled || spoken.reminders.length > 0 || spoken.atEnd !== null;
+  const reminderTimes = new Set();
+  let reminderUnclear = spoken.unclear;
+  if (!spoken.notificationsDisabled) {
+    for (const reminder of spoken.reminders) {
+      if (!start) {
+        reminderUnclear = true;
+        continue;
+      }
+      const when = "minutes" in reminder ? new Date(start.getTime() - reminder.minutes * minuteMs) :
+        at(parseDate(reminder.date || spoken.date), reminder.time, displayGmt);
+      if (!Number.isFinite(when.getTime())) {
+        reminderUnclear = true;
+        continue;
+      }
+      if (when > start) reminderUnclear = true;
+      reminderTimes.add(when.toISOString());
+    }
+  }
+  const subtitle = reminderUnclear ? "Komutu ve bildirimleri kontrol et." :
+    !spoken.date || !time || !spoken.title ? "Eksik alanları doldurup kaydet." : "Sesli komutu kontrol et.";
   rememberDialog();
   openRecordEdit("event", undefined, undefined, date, {
     ...type,
     title: type?.title ?? spoken.title,
     date: spoken.date,
     time,
-    start: spoken.date && time ? at(date, time, displayGmt) : null,
+    start,
     gmtOffset: displayGmt,
-    reminder: spoken.date && time ? type?.reminder ?? "" : "",
+    reminder: start && !hasSpokenNotifications ? type?.reminder ?? "" : "",
+    remindersAt: reminderTimes.size ? [...reminderTimes].sort() : undefined,
+    atEnd: spoken.notificationsDisabled ? false : spoken.atEnd ?? (hasSpokenNotifications ? false : type?.atEnd),
     subtitle,
+    transcript,
   });
+  if (start && spoken.title && !reminderUnclear) scheduleVoiceSave(dialogBody.querySelector("form"));
+}
+
+function cancelVoiceSave(message) {
+  if (!voiceAutoSave) return;
+  clearTimeout(voiceAutoSave.timer);
+  if (message) voiceAutoSave.status.textContent = message;
+  voiceAutoSave = undefined;
+}
+
+function scheduleVoiceSave(form) {
+  if (document.hidden || !form.checkValidity()) return;
+  const status = form.querySelector("[data-voice-save]");
+  const deadline = performance.now() + 6000;
+  const job = { form, status, timer: undefined };
+  voiceAutoSave = job;
+  function tick() {
+    if (voiceAutoSave !== job) return;
+    if (document.hidden || !dialog.open || closingDialog || !form.isConnected) {
+      cancelVoiceSave();
+      return;
+    }
+    const remaining = deadline - performance.now();
+    if (remaining > 0) {
+      status.textContent = Math.ceil(remaining / 1000) + " saniye sonra otomatik kaydedilecek. Düzenlemek için bir alana dokun.";
+      job.timer = setTimeout(tick, Math.min(remaining, 1000));
+      return;
+    }
+    cancelVoiceSave("Otomatik kayıt yapılıyor…");
+    form.requestSubmit();
+  }
+  tick();
+}
+
+function pauseEditedVoiceDraft(event) {
+  if (voiceAutoSave?.form.contains(event.target) &&
+      (event.type === "input" || event.type === "change" ||
+      event.target.closest('input, select, textarea, [data-action="add-reminder"], [data-action="remove-reminder"]'))) {
+    cancelVoiceSave("Otomatik kayıt durduruldu. Düzenlemeyi bitirince Kaydet’e dokun.");
+  }
+}
+
+for (const event of ["input", "change", "pointerdown", "keydown"]) {
+  dialog.addEventListener(event, pauseEditedVoiceDraft);
 }
 let importedBackup;
 let lastSync = "";
@@ -1453,6 +1524,7 @@ function saveForm(event) {
   if (!form.matches("[data-form]")) return;
   event.preventDefault();
   if (closingDialog) return;
+  cancelVoiceSave();
   const data = new FormData(form);
   if (form.dataset.form === "pair") {
     changePairing(data.get("code")).catch(notifyFailure);
@@ -1914,7 +1986,8 @@ function refreshCalendarTime() {
 }
 setInterval(refreshCalendarTime, minuteMs);
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) refreshCalendarTime();
+  if (document.hidden) cancelVoiceSave("Otomatik kayıt durduruldu. Kaydet’e dokun.");
+  else refreshCalendarTime();
 });
 
 window.takvimBack = () => {
@@ -1942,6 +2015,10 @@ window.takvimBack = () => {
 window.takvimResume = () => {
   refreshCalendarTime();
   window.takvimCalendarChanged();
+  window.takvimVoiceDraft();
+};
+window.takvimPause = () => {
+  cancelVoiceSave("Otomatik kayıt durduruldu. Kaydet’e dokun.");
 };
 window.takvimVoiceDraft = () => {
   if (Platform.kind === "android" && stored) readVoiceDraft().catch(notifyFailure);

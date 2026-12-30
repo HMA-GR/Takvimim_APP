@@ -57,9 +57,7 @@ public final class VoiceEntryActivity extends Activity {
             retry.setVisibility(View.VISIBLE);
             return;
         }
-        startActivity(new Intent(this, MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.VOICE_TRANSCRIPT, transcript.substring(0, Math.min(transcript.length(), 500))));
+        startActivity(MainActivity.voiceDraftIntent(this, transcript));
         finish();
     }
 }

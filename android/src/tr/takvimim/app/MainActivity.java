@@ -27,11 +27,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.Collections;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    static final String VOICE_TRANSCRIPT = "tr.takvimim.app.VOICE_TRANSCRIPT";
+    private static final String VOICE_TOKEN = "tr.takvimim.app.VOICE_TOKEN";
+    private static String pendingVoiceToken;
+    private static String pendingVoiceTranscript;
     private static volatile WeakReference<MainActivity> active = new WeakReference<>(null);
     private static final String PAGE = "https://appassets.androidplatform.net/index.html";
     private static final Map<String, String> ASSETS;
@@ -116,17 +119,25 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (readVoiceTranscript(intent) && view != null) {
-            view.evaluateJavascript("window.takvimVoiceDraft?.()", null);
-        }
+        readVoiceTranscript(intent);
+    }
+
+    static Intent voiceDraftIntent(Activity source, String transcript) {
+        pendingVoiceToken = UUID.randomUUID().toString();
+        pendingVoiceTranscript = transcript.substring(0, Math.min(transcript.length(), 500));
+        return new Intent(source, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(VOICE_TOKEN, pendingVoiceToken);
     }
 
     private boolean readVoiceTranscript(Intent intent) {
         if (intent == null) return false;
-        String transcript = intent.getStringExtra(VOICE_TRANSCRIPT);
-        if (transcript == null || transcript.isEmpty() || transcript.length() > 500) return false;
-        intent.removeExtra(VOICE_TRANSCRIPT);
-        voiceTranscript = transcript;
+        String token = intent.getStringExtra(VOICE_TOKEN);
+        if (pendingVoiceToken == null || !pendingVoiceToken.equals(token)) return false;
+        intent.removeExtra(VOICE_TOKEN);
+        voiceTranscript = pendingVoiceTranscript;
+        pendingVoiceToken = null;
+        pendingVoiceTranscript = null;
         return true;
     }
 
@@ -139,6 +150,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         if (active.get() == this) active.clear();
+        if (view != null) view.evaluateJavascript("window.takvimPause?.()", null);
         super.onPause();
     }
 
