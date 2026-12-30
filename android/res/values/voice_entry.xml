@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_entry_shortcut">Sesli etkinlik</string>
+    <string name="voice_entry_test_message">Sesli giriş açıldı</string>
+    <string-array name="voice_entry_phrases">
+        <item>sesli etkinlik</item>
+        <item>sesli giriş</item>
+        <item>voice entry</item>
+    </string-array>
+</resources>

@@ -79,6 +79,14 @@ Android işi `ANDROID_KEYSTORE_BASE64` ve `ANDROID_KEYSTORE_PASSWORD` adlı depo
 
 ### Geliştirme
 
+#### Android sesli giriş denemesi
+
+1.8.4 deneme APK'sında Takvimim simgesine normal dokununca takvim açılır. Simgeye uzun basıp **Sesli etkinlik** kısayolunu seçince **Sesli giriş açıldı** ekranı görünür. Bu ekran yalnızca giriş yolunu doğrular.
+
+Asistan yönlendirmesini sınamak için **Hey Google, Takvimim’de sesli etkinliği aç** komutunu ver. Aynı test ekranı açılırsa bu cihazda Asistan özel girişi çağırmıştır. Kısayol açıldığı hâlde sesli komut farklı bir sonuç verirse, cihazın Android sürümünü, kullandığı asistanı ve asistan dilini test sonucuna ekle.
+
+#### Yerel geliştirme
+
 Node.js 22 veya sonrası gerekir.
 
 ```sh
