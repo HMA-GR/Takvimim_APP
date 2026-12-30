@@ -357,6 +357,7 @@ async function start() {
   working = stored.calendar;
   putLists(working);
   Platform.onCalendar(() => refreshStoredCalendar(true).catch(notifyFailure));
+  if (Platform.kind === "android") window.takvimVoiceDraft();
 }
 async function refreshStoredCalendar(synced = false) {
   if (!stored) return;
@@ -1225,8 +1226,8 @@ function saveImportantReminders(form, record, existing) {
   return true;
 }
 
-function openRecordEdit(kind, existing, slotTime, slotDate = selected) {
-  const eventGmt = existing?.gmtOffset ?? defaultGmt;
+function openRecordEdit(kind, existing, slotTime, slotDate = selected, draft) {
+  const eventGmt = existing?.gmtOffset ?? draft?.gmtOffset ?? defaultGmt;
   const eventStart = existing?.start ?? (slotTime ? at(slotDate, slotTime, displayGmt) : null);
   const eventWall = eventStart ? wallTime(eventStart, eventGmt) : null;
   const record = existing ?? {
@@ -1238,14 +1239,15 @@ function openRecordEdit(kind, existing, slotTime, slotDate = selected) {
     minutes: 60,
     reminder: "",
     atEnd: false,
+    ...draft,
   };
-  const date = eventWall ? formatDate(eventWall) : (existing?.date ?? formatDate(slotDate));
+  const date = draft?.date ?? (eventWall ? formatDate(eventWall) : (existing?.date ?? formatDate(slotDate)));
   const info = existing?.start
     ? { ...existing, time: timeFormat.format(eventWall), minutes: (existing.end - existing.start) / minuteMs }
     : record;
   showDialog(
     existing ? record.title : labels[kind] + " ekle",
-    existing?.start ? timeRange(timedInDisplay(existing)) : dayFormat.format(slotDate),
+    draft?.subtitle ?? (existing?.start ? timeRange(timedInDisplay(existing)) : dayFormat.format(slotDate)),
     `<form class="fields" data-form="record" data-kind="${kind}" data-id="${existing?.id ?? ""}">
     <label>Ad<input name="title" maxlength="80" value="${escapeText(record.title)}" required></label>
     ${kind === "important" ? importantDateFields(date, record) : `<label>Tarih<input name="date" type="date" value="${date}" required></label>`}
@@ -1261,6 +1263,29 @@ ${kind === "important" ? importantReminder(record, date) : ""}`
     <button type="submit" class="primary">Kaydet</button></div></form>`,
     "entry",
   );
+}
+
+async function readVoiceDraft() {
+  const transcript = await Platform.call("takeVoiceTranscript");
+  if (!transcript) return;
+  const today = midnight(wallTime(Date.now()));
+  const spoken = window.TakvimVoice.parse(transcript, formatDate(today));
+  const type = types.find((item) => item.title.toLocaleLowerCase("tr-TR") === spoken.title.toLocaleLowerCase("tr-TR"));
+  const time = spoken.invalidTime ? "" : spoken.time || type?.time || "09:00";
+  const date = spoken.date ? parseDate(spoken.date) : today;
+  const subtitle = !spoken.date || !time ? "Tarihi ve saati kontrol edip eksik alanları doldur." :
+    "Sesli komutu kontrol edip kaydet.";
+  rememberDialog();
+  openRecordEdit("event", undefined, undefined, date, {
+    ...type,
+    title: type?.title ?? spoken.title,
+    date: spoken.date,
+    time,
+    start: spoken.date && time ? at(date, time, displayGmt) : null,
+    gmtOffset: displayGmt,
+    reminder: spoken.date && time ? type?.reminder ?? "" : "",
+    subtitle,
+  });
 }
 let importedBackup;
 let lastSync = "";
@@ -1917,6 +1942,9 @@ window.takvimBack = () => {
 window.takvimResume = () => {
   refreshCalendarTime();
   window.takvimCalendarChanged();
+};
+window.takvimVoiceDraft = () => {
+  if (Platform.kind === "android" && stored) readVoiceDraft().catch(notifyFailure);
 };
 window.takvimCalendarChanged = () => {
   if (Platform.kind === "android") refreshStoredCalendar().catch(notifyFailure);

@@ -31,6 +31,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
+    static final String VOICE_TRANSCRIPT = "tr.takvimim.app.VOICE_TRANSCRIPT";
     private static volatile WeakReference<MainActivity> active = new WeakReference<>(null);
     private static final String PAGE = "https://appassets.androidplatform.net/index.html";
     private static final Map<String, String> ASSETS;
@@ -39,6 +40,7 @@ public final class MainActivity extends Activity {
         assets.put("/index.html", "text/html");
         assets.put("/calendar-data.js", "text/javascript");
         assets.put("/platform.js", "text/javascript");
+        assets.put("/voice-command.js", "text/javascript");
         assets.put("/turkiye-tatilleri.js", "text/javascript");
         assets.put("/app.js", "text/javascript");
         assets.put("/fonts/Ubuntu-Regular.ttf", "font/ttf");
@@ -52,10 +54,12 @@ public final class MainActivity extends Activity {
     private LanClient lan;
     private String documentRequest;
     private String documentContents;
+    private String voiceTranscript;
     private boolean backPending;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        readVoiceTranscript(getIntent());
         store = new CalendarStore(getApplicationContext());
         lan = new LanClient(getApplicationContext());
         CalendarAlarms.createChannels(this);
@@ -108,6 +112,22 @@ public final class MainActivity extends Activity {
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
         view.loadUrl(PAGE);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (readVoiceTranscript(intent) && view != null) {
+            view.evaluateJavascript("window.takvimVoiceDraft?.()", null);
+        }
+    }
+
+    private boolean readVoiceTranscript(Intent intent) {
+        if (intent == null) return false;
+        String transcript = intent.getStringExtra(VOICE_TRANSCRIPT);
+        if (transcript == null || transcript.isEmpty() || transcript.length() > 500) return false;
+        intent.removeExtra(VOICE_TRANSCRIPT);
+        voiceTranscript = transcript;
+        return true;
     }
 
     @Override protected void onResume() {
@@ -167,6 +187,13 @@ public final class MainActivity extends Activity {
                     switch (name) {
                         case "load":
                             reply(id, store.load(), null);
+                            return;
+                        case "takeVoiceTranscript":
+                            runOnUiThread(() -> {
+                                String transcript = voiceTranscript;
+                                voiceTranscript = null;
+                                reply(id, transcript, null);
+                            });
                             return;
                         case "save":
                             JSONObject request = (JSONObject) payload;

@@ -1,24 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <capability android:name="actions.intent.OPEN_APP_FEATURE">
-        <intent android:action="android.intent.action.VIEW"
-            android:targetPackage="tr.takvimim.app"
-            android:targetClass="tr.takvimim.app.VoiceEntryActivity">
-            <parameter android:name="feature" android:key="feature" android:required="true" />
-        </intent>
-        <intent android:action="android.intent.action.VIEW"
-            android:targetPackage="tr.takvimim.app"
-            android:targetClass="tr.takvimim.app.MainActivity" />
-    </capability>
-
     <shortcut android:shortcutId="voice_entry" android:enabled="true"
         android:icon="@drawable/app_icon"
         android:shortcutShortLabel="@string/voice_entry_shortcut">
         <intent android:action="android.intent.action.VIEW"
             android:targetPackage="tr.takvimim.app"
             android:targetClass="tr.takvimim.app.VoiceEntryActivity" />
-        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
-            <parameter-binding android:key="feature" android:value="@array/voice_entry_phrases" />
-        </capability-binding>
     </shortcut>
 </shortcuts>

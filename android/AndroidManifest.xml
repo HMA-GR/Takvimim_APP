@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="tr.takvimim.app"
-    android:versionCode="18"
-    android:versionName="1.8.4">
+    android:versionCode="19"
+    android:versionName="1.9.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -20,7 +20,7 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
-        <activity android:name=".VoiceEntryActivity" android:exported="true"
+        <activity android:name=".VoiceEntryActivity" android:exported="false"
             android:label="@string/voice_entry_shortcut" />
         <receiver android:name=".AlarmReceiver" android:exported="false">
             <intent-filter>

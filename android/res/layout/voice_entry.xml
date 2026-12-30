@@ -3,13 +3,35 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <TextView
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:padding="24dp"
         android:gravity="center"
-        android:text="@string/voice_entry_test_message"
-        android:textColor="#122E2B"
-        android:textSize="24sp" />
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:id="@+id/voice_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:text="@string/voice_entry_prompt"
+            android:textColor="#122E2B"
+            android:textSize="20sp" />
+
+        <Button
+            android:id="@+id/voice_retry"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:text="@string/voice_entry_retry" />
+
+        <Button
+            android:id="@+id/voice_close"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/voice_entry_close" />
+    </LinearLayout>
 </FrameLayout>

@@ -4,12 +4,12 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.8.3](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.8.3)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.9.0](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.9.0)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.8.3-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. |
-| Windows x64 | `Takvimim-1.8.3-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.9.0-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. |
+| Windows x64 | `Takvimim-1.9.0-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
@@ -20,6 +20,7 @@ Paketleri GitHub Releases sayfasından indir. [Takvimim 1.8.3](https://github.co
 - Gün veya Hafta görünümünde boş bir saat dilimine tıklayınca etkinlik formu o gün ve başlangıç saatiyle açılır. Çizelgeler yarım saatlik dilimlere ayrılmıştır.
 - Gün ve Hafta görünümlerinde etkinliğe tıklayarak saat ve yer bilgilerini açabilirsin.
 - **Ekle → Etkinlik** altında tek seferlik bir etkinlik oluşturabilir veya kayıtlı bir etkinlik tipini doğrudan seçebilirsin. Etkinliklerde yer, süre, not ve bildirim tercihleri düzenlenebilir.
+- Android’de Takvimim simgesine uzun basıp **Sesli etkinlik** seç. “16 Ocak için nöbet planla” veya “Yarın saat 14.30’da toplantı ekle” gibi bir komut söyle. Takvimim formu doldurur ve sen **Kaydet** düğmesine dokununca etkinliği ekler. Yıl söylenmezse o tarihin bir sonraki tekrarını kullanır. Saat söylenmezse eşleşen kayıtlı tipin saati veya 09.00 önerilir. Konuşmayı yazıya çevirmek için cihazdaki Android konuşma hizmeti kullanılır. Çevrimdışı çalışma, bu hizmetin Türkçe desteğine bağlıdır.
 - **Ekle → Etkinlik → Birden çok güne ekle** yolundan bir etkinlik tipi seç. Aylar arasında gezerek istediğin günleri işaretle ve **Seçili günlere ekle** seçeneğine dokun.
 - **Etkinlik öncesi bildirim ver** seçeneğini işaretleyip bildirimin tarihini ve saatini seç. **Bildirim ekle** ile başka zamanlar ekleyebilirsin. Bitiş bildirimi ayrı kalır ve önceki hatırlatmalar korunur.
 - Alt menüdeki zincir simgesinden **Rutinlerini gör → Rutin Oluştur** yolunu izleyebilirsin. Rutin, başlangıç günü dahil belirlediğin gün sayısı kadar her gün bir etkinlik gösterir.
@@ -78,14 +79,6 @@ Kod değişikliklerini GitHub'a gönderdikten sonra **Actions → Takvimim Andro
 Android işi `ANDROID_KEYSTORE_BASE64` ve `ANDROID_KEYSTORE_PASSWORD` adlı depo secret'larını kullanır. Anahtar takma adı `takvimim` olmalıdır. Windows işi bu değerlere ihtiyaç duymaz. Kurulu bir Android sürümünü güncellemek için aynı imza anahtarını kullan, `android/AndroidManifest.xml` dosyasındaki `versionCode` değerini artır ve `versionName` değerini güncelle. Windows paketinin sürümü için `package.json` ve `package-lock.json` değerlerini birlikte güncellemek üzere `npm version <sürüm> --no-git-tag-version` komutunu kullanabilirsin.
 
 ### Geliştirme
-
-#### Android sesli giriş denemesi
-
-1.8.4 deneme APK'sında Takvimim simgesine normal dokununca takvim açılır. Simgeye uzun basıp **Sesli etkinlik** kısayolunu seçince **Sesli giriş açıldı** ekranı görünür. Bu ekran yalnızca giriş yolunu doğrular.
-
-Asistan yönlendirmesini sınamak için **Hey Google, Takvimim’de sesli etkinliği aç** komutunu ver. Aynı test ekranı açılırsa bu cihazda Asistan özel girişi çağırmıştır. Kısayol açıldığı hâlde sesli komut farklı bir sonuç verirse, cihazın Android sürümünü, kullandığı asistanı ve asistan dilini test sonucuna ekle.
-
-#### Yerel geliştirme
 
 Node.js 22 veya sonrası gerekir.
 
