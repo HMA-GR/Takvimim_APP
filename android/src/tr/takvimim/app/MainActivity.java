@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
@@ -207,6 +208,19 @@ public final class MainActivity extends Activity {
                                 reply(id, transcript, null);
                             });
                             return;
+                        case "eventNotificationStatus":
+                            reply(id, CalendarAlarms.eventNotificationStatus(MainActivity.this), null);
+                            return;
+                        case "openEventNotificationSettings":
+                            runOnUiThread(() -> openSettings(id, CalendarAlarms.eventNotificationSettings(MainActivity.this)));
+                            return;
+                        case "openExactAlarmSettings":
+                            if (Build.VERSION.SDK_INT >= 31) {
+                                Intent settings = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                        Uri.parse("package:" + getPackageName()));
+                                runOnUiThread(() -> openSettings(id, settings));
+                            } else reply(id, null, null);
+                            return;
                         case "save":
                             JSONObject request = (JSONObject) payload;
                             JSONObject result = store.save(request.getString("revision"), request.getJSONObject("calendar"));
@@ -245,6 +259,15 @@ public final class MainActivity extends Activity {
                     reply(id, null, message(error));
                 }
             });
+        }
+    }
+
+    private void openSettings(String id, Intent settings) {
+        try {
+            startActivity(settings);
+            reply(id, null, null);
+        } catch (RuntimeException error) {
+            reply(id, null, "Android ayarları açılamadı.");
         }
     }
 

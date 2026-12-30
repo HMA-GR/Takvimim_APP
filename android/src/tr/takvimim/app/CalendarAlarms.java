@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -66,6 +67,23 @@ final class CalendarAlarms {
 
     static boolean canExact(Context context) {
         return Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager.class).canScheduleExactAlarms();
+    }
+
+    static String eventNotificationStatus(Context context) {
+        if (!canNotify(context)) return "app-disabled";
+        NotificationChannel channel = context.getSystemService(NotificationManager.class).getNotificationChannel(EVENT);
+        if (channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return "channel-disabled";
+        return canExact(context) ? "ready" : "inexact";
+    }
+
+    static Intent eventNotificationSettings(Context context) {
+        if ("channel-disabled".equals(eventNotificationStatus(context))) {
+            return new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName())
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, EVENT);
+        }
+        return new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
     }
 
     private static long millis(LocalDate day, LocalTime time) {

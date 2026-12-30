@@ -1116,7 +1116,36 @@ function eventReminder(record) {
     return { date: formatDate(wall), time: timeFormat.format(wall) };
   });
   return reminderFields("Etkinlik öncesi bildirim ver", "Bildirim zamanları", rows,
-    rows.length > 0 || record.needsReminderTime) + endReminder(record);
+    rows.length > 0 || record.needsReminderTime) + endReminder(record) +
+    (Platform.kind === "android" ? '<div data-event-notification-status hidden></div>' : "");
+}
+
+function hasEventNotifications(form) {
+  return form.elements.reminderEnabled?.checked || form.elements.atEnd?.checked;
+}
+
+function showEventNotificationStatus(form, status) {
+  const output = form.querySelector("[data-event-notification-status]");
+  if (!output) return;
+  const warning = {
+    "app-disabled": "Android’de Takvimim bildirimleri kapalı.",
+    "channel-disabled": "Android’de Etkinlik hatırlatmaları kategorisi kapalı.",
+    inexact: "Tam zamanında alarm izni kapalı. Android bildirimi geciktirebilir.",
+  }[status];
+  output.hidden = !hasEventNotifications(form) || !warning;
+  if (!output.hidden) {
+    const exact = status === "inexact";
+    output.innerHTML = `<p class="note" role="status">${warning}</p>
+      <button type="button" class="control" data-action="${exact ? "exact-alarm-settings" : "event-notification-settings"}">
+        ${exact ? "Alarm ayarını aç" : "Bildirim ayarını aç"}
+      </button>`;
+  }
+}
+
+async function refreshEventNotificationStatus(form) {
+  if (!form?.querySelector("[data-event-notification-status]")) return;
+  const status = hasEventNotifications(form) ? await Platform.call("eventNotificationStatus").catch(() => null) : null;
+  if (form.isConnected) showEventNotificationStatus(form, status);
 }
 function reminderFields(label, legend, reminders, enabled = reminders.length > 0) {
   return `<label class="check"><input name="reminderEnabled" type="checkbox" ${enabled ? "checked" : ""}>
@@ -1268,6 +1297,9 @@ ${kind === "important" ? importantReminder(record, date) : ""}`
     <button type="submit" class="primary">Kaydet</button></div></form>`,
     "entry",
   );
+  const form = dialogBody.querySelector("form");
+  if (draft?.notificationStatus) showEventNotificationStatus(form, draft.notificationStatus);
+  else refreshEventNotificationStatus(form);
 }
 
 async function readVoiceDraft() {
@@ -1299,7 +1331,17 @@ async function readVoiceDraft() {
       reminderTimes.add(when.toISOString());
     }
   }
-  const subtitle = reminderUnclear ? "Bildirim zamanını anlayamadım. Kaydetmeden önce bildirimleri kontrol et." :
+  const reminder = start && !hasSpokenNotifications ? type?.reminder ?? "" : "";
+  const atEnd = spoken.notificationsDisabled ? false : spoken.atEnd ?? (hasSpokenNotifications ? false : type?.atEnd);
+  const notificationStatus = reminderTimes.size || reminder || atEnd
+    ? await Platform.call("eventNotificationStatus").catch(() => null) : null;
+  const notificationBlocked = notificationStatus === "app-disabled" || notificationStatus === "channel-disabled";
+  const cutoff = Date.now() + 6000;
+  const expiredReminder = [...reminderTimes].some((when) => Date.parse(when) <= cutoff) ||
+    (start && reminder && start.getTime() - Number(reminder) * minuteMs <= cutoff) ||
+    (start && atEnd && start.getTime() + (type?.minutes ?? 60) * minuteMs <= cutoff);
+  const subtitle = expiredReminder ? "Bildirim zamanı geçti veya kayıt tamamlanmadan geçecek. Bildirim saatini kontrol et." :
+    reminderUnclear ? "Bildirim zamanını anlayamadım. Kaydetmeden önce bildirimleri kontrol et." :
     spoken.unclear ? "Komutu kontrol edip kaydet." :
     !spoken.date || !time || !spoken.title ? "Eksik alanları doldurup kaydet." : "Sesli komutu kontrol et.";
   rememberDialog();
@@ -1310,14 +1352,17 @@ async function readVoiceDraft() {
     time,
     start,
     gmtOffset: displayGmt,
-    reminder: start && !hasSpokenNotifications ? type?.reminder ?? "" : "",
+    reminder,
     remindersAt: reminderTimes.size ? [...reminderTimes].sort() : undefined,
     needsReminderTime: reminderUnclear && !spoken.notificationsDisabled && reminderTimes.size === 0,
-    atEnd: spoken.notificationsDisabled ? false : spoken.atEnd ?? (hasSpokenNotifications ? false : type?.atEnd),
+    atEnd,
+    notificationStatus,
     subtitle,
     transcript,
   });
-  if (start && spoken.title && !spoken.unclear && !reminderUnclear) scheduleVoiceSave(dialogBody.querySelector("form"));
+  if (start && spoken.title && !spoken.unclear && !reminderUnclear && !expiredReminder && !notificationBlocked) {
+    scheduleVoiceSave(dialogBody.querySelector("form"));
+  }
 }
 
 function cancelVoiceSave(message) {
@@ -1654,6 +1699,7 @@ document.addEventListener("input", (event) => {
   }
 });
 document.addEventListener("change", (event) => {
+  if (event.target.matches('[name="atEnd"], [name="reminderEnabled"]')) refreshEventNotificationStatus(event.target.form);
   if (event.target.matches("#date-rule-fields select")) {
     updateDateRule(event.target.form);
     return;
@@ -1799,6 +1845,11 @@ document.addEventListener("click", (event) => {
     announce("Rutin silindi.");
   }
   switch (action) {
+    case "event-notification-settings":
+    case "exact-alarm-settings":
+      Platform.call(action === "event-notification-settings" ? "openEventNotificationSettings" : "openExactAlarmSettings")
+        .catch((error) => announce(error.message));
+      break;
     case "date-rule": {
       const form = button.form;
       const fields = form.querySelector("#date-rule-fields");
@@ -2020,6 +2071,7 @@ window.takvimResume = () => {
   refreshCalendarTime();
   window.takvimCalendarChanged();
   window.takvimVoiceDraft();
+  if (dialog.open) refreshEventNotificationStatus(dialogBody.querySelector("form"));
 };
 window.takvimPause = () => {
   cancelVoiceSave("Otomatik kayıt durduruldu. Kaydet’e dokun.");

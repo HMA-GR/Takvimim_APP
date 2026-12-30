@@ -4,12 +4,12 @@ Takvimim, Android ve Windows için çevrimdışı çalışabilen kişisel takvim
 
 ## Kurulum
 
-Paketleri GitHub Releases sayfasından indir. [Takvimim 1.9.2](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.9.2)
+Paketleri GitHub Releases sayfasından indir. [Takvimim 1.9.3](https://github.com/HMA-GR/Takvimim_APP/releases/tag/v1.9.3)
 
 | Cihaz | Dosya | Açılış |
 | --- | --- | --- |
-| Android 8 ve sonrası | `Takvimim-1.9.2-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. |
-| Windows x64 | `Takvimim-1.9.2-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
+| Android 8 ve sonrası | `Takvimim-1.9.3-android.apk` | İndirdiğin APK’yı cihazda aç ve Android’in kurulum adımlarını tamamla. |
+| Windows x64 | `Takvimim-1.9.3-windows-x64.zip` | ZIP’in tamamını bir klasöre çıkar ve içindeki **Takvimim.exe** dosyasını aç. Bu dağıtım taşınabilir bir pakettir. |
 
 ## Kullanım
 
@@ -22,6 +22,7 @@ Paketleri GitHub Releases sayfasından indir. [Takvimim 1.9.2](https://github.co
 - **Ekle → Etkinlik** altında tek seferlik bir etkinlik oluşturabilir veya kayıtlı bir etkinlik tipini doğrudan seçebilirsin. Etkinliklerde yer, süre, not ve bildirim tercihleri düzenlenebilir.
 - Android’de Takvimim simgesine uzun basıp **Sesli etkinlik** seç. “Takvime yarın 14.30’da nöbet yaz, yarım saat kala bana haber ver” dediğinde etkinlik adı **nöbet**, hatırlatma saati **14.00** olur. “15 dakika önce ve 30 dakika önce hatırlat” komutu iki bildirim ekler. **Bildirim istemiyorum** komutu bildirimleri kapatır. Yıl söylenmezse tarihin bir sonraki tekrarını kullanır. Saat söylenmezse eşleşen kayıtlı tipin saati veya 09.00 önerilir.
 - Sesli etkinlik formu eksiksizse 6 saniye sonra kaydedilir. Bir alanı düzenlemeye başlarsan veya bildirim zamanı anlaşılamazsa otomatik kayıt durur. Eksik alanları doldurup **Kaydet**’e dokunabilirsin. Konuşmayı yazıya çevirmek için cihazdaki Android konuşma hizmeti kullanılır. Çevrimdışı çalışma, bu hizmetin Türkçe desteğine bağlıdır.
+- “Yarın 14.30’da nöbeti kur, bildirimi yarım saat önceye ayarla” dediğinde iki komut ayrı yorumlanır. Android bildirimleri veya etkinlik kategorisi kapalıysa formdan ayarlara gidebilirsin. Hatırlatma saati geçtiyse uygulama kaydetmeden önce saati kontrol etmeni ister.
 - **Ekle → Etkinlik → Birden çok güne ekle** yolundan bir etkinlik tipi seç. Aylar arasında gezerek istediğin günleri işaretle ve **Seçili günlere ekle** seçeneğine dokun.
 - **Etkinlik öncesi bildirim ver** seçeneğini işaretleyip bildirimin tarihini ve saatini seç. **Bildirim ekle** ile başka zamanlar ekleyebilirsin. Bitiş bildirimi ayrı kalır ve önceki hatırlatmalar korunur.
 - Alt menüdeki zincir simgesinden **Rutinlerini gör → Rutin Oluştur** yolunu izleyebilirsin. Rutin, başlangıç günü dahil belirlediğin gün sayısı kadar her gün bir etkinlik gösterir.

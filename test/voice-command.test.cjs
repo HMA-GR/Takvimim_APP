@@ -115,3 +115,28 @@ test("unresolved notification clauses never count as a successful reminder parse
   assert.equal(missing.title, "");
   assert.equal(missing.reminderUnclear, true);
 });
+
+test("calendar creation verbs and reminder creation verbs remain separate", () => {
+  const variants = [
+    ["Yarın 14.30’da nöbeti kur", []],
+    ["Kur yarına saat 14.30 nöbet", []],
+    ["Yarın 14.30’da nöbeti ayarla, 30 dakika önce alarm kur", [{ minutes: 30 }]],
+    ["Yarın 14.30’da nöbet yaz, bildirimi 30 dakika önceye ayarla", [{ minutes: 30 }]],
+    ["Yarın 14.30’da nöbet yaz, bildirimleri 15 ve 30 dakika önceye ayarla", [{ minutes: 15 }, { minutes: 30 }]],
+    ["Yarın 14.30’da nöbet ekle, hatırlatma kur yarım saat önce", [{ minutes: 30 }]],
+    ["Yarın 14.30’da nöbet ayarla, uyarıyı saat 13’e yaz", [{ date: "", time: "13:00" }]],
+    ["Yarın 14.30’da nöbet kur, alarmı bugün 18:00’e ayarla", [{ date: "2027-01-10", time: "18:00" }]],
+  ];
+  for (const [command, reminders] of variants) {
+    const result = Voice.parse(command, "2027-01-10");
+    assert.equal(result.title, "nöbet", command);
+    assert.equal(result.date, "2027-01-11", command);
+    assert.equal(result.time, "14:30", command);
+    assert.deepEqual(result.reminders, reminders, command);
+    assert.equal(result.unclear, false, command);
+  }
+  const finish = Voice.parse("Yarın 14.30’da nöbet ekle, bildirimi bitince ayarla", "2027-01-10");
+  assert.equal(finish.title, "nöbet");
+  assert.equal(finish.atEnd, true);
+  assert.equal(finish.reminderUnclear, false);
+});

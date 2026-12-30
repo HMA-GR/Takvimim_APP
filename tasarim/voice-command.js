@@ -38,33 +38,56 @@
   const datePatterns = dates.map((pattern) => new RegExp(left + pattern + right + connector, "u"));
   const clock = new RegExp(left + clockText + right + connector, "u");
   const polite = "(?:\\s+m[ui]s[ui]n)?";
-  const notify = "(?:(?:bana|beni)\\s+)?(?:hatirlat(?:ir|ma (?:ekle|kur|yap))?|" +
-    "bildir(?:ir|im (?:ekle|ver(?:ir)?|gonder(?:ir)?|kur))?|haber ver(?:ir)?|haberdar et(?:er)?|uyar(?:ir)?)" + polite;
+  const createVerb = "(?:kur(?:ar)?|yaz(?:ar)?|ekle(?:r)?|ayarla(?:r)?|olustur(?:ur)?|kaydet|kaydeder)";
+  const noticeNoun = "(?:bildirim(?:i|ini|leri)?|hatirlatma(?:yi|lari)?|alarm(?:i|ini|lari)?|uyari(?:yi|lari)?)";
+  const noticeAction = "(?:" + createVerb + "|ver(?:ir)?|gonder(?:ir)?|yap(?:ar)?)" + polite;
+  const notify = "(?:(?:bana|beni)\\s+)?(?:(?:hatirlat(?:ir)?|bildir(?:ir)?|haber ver(?:ir)?|haberdar et(?:er)?|" +
+    "uyar(?:ir)?)" + polite + "|" + noticeNoun + "\\s+" + noticeAction + ")";
+  const noticePrefix = "(?:(?:bana|beni)\\s+)?(?:" + noticeNoun + "(?:\\s+icin)?\\s+)";
   const timeUnit = "(dakika|dk|saat|gun)";
   const amount = "(?:(?:\\d{1,4}|" + spokenNumber + ")(?:\\s+bucuk)?|yarim|bucuk)";
   const join = "(?:\\s*,\\s*|\\s+(?:ve|ayrica)\\s+)";
-  const before = "\\s+(?:oncesinde|oncesine|onceden|once|kala)";
+  const before = "\\s+(?:oncesinde|oncesine|onceden|onceye|once|kala|kalinca)";
   const duration = "(" + amount + "(?:" + join + amount + ")*)\\s+" + timeUnit;
   const compound = "(" + amount + ")\\s+saat\\s+(" + amount + ")\\s+dakika";
   const offset = "(?:" + compound + "|" + duration + ")" + before;
-  const relativeReminder = new RegExp(left + "(?:(?:bana|beni|etkinlikten|baslamadan)\\s+)*(" + offset +
-    "(?:" + join + offset + ")*)\\s+" + notify + right, "u");
+  const offsets = "(?:(?:bana|beni|etkinlikten|baslamadan)\\s+)*(" + offset + "(?:" + join + offset + ")*)";
+  const relativeReminders = [
+    new RegExp(left + offsets + "\\s+" + notify + right, "u"),
+    new RegExp(left + noticePrefix + offsets + "\\s+" + noticeAction + right, "u"),
+    new RegExp(left + noticePrefix + noticeAction + "[,;]?\\s+" + offsets + right, "u"),
+  ];
   const offsetParts = new RegExp(offset, "gu");
   const atStartReminder = new RegExp(left + "(?:baslangicta|baslarken|baslayinca|basladiginda)\\s+" + notify + right, "u");
-  const timedReminder = new RegExp(left + "(?:(?:" + dates.join("|") +
-    ")" + right + "\\s+)?" + clockText + right + "\\s+" + notify + right, "u");
-  const atEndReminder = new RegExp(left + "(?:bitince|bitiste|sonunda|bittiginde|etkinlik bitince)\\s+" +
-    "(" + notify + "|bildirme|hatirlatma)" + right, "u");
+  const reminderDateTime = "(?:(?:" + dates.join("|") + ")" + right + "\\s+)?" + clockText + right;
+  const timedReminders = [
+    new RegExp(left + reminderDateTime + "\\s+" + notify + right, "u"),
+    new RegExp(left + noticePrefix + reminderDateTime + "\\s+" + noticeAction + right, "u"),
+  ];
+  const endTime = "(?:bitince|bitiste|bitimine|sonunda|bittiginde|sona erince|etkinlik bitince)";
+  const atEndReminders = [
+    new RegExp(left + endTime + "\\s+(" + notify + "|bildirme|hatirlatma)" + right, "u"),
+    new RegExp(left + noticePrefix + endTime + "\\s+(" + noticeAction + ")" + right, "u"),
+  ];
   const noReminders = new RegExp(left + "(?:bildirimsiz|bildirim (?:istemiyorum|olmasin|verme|gonderme)|bildirimleri kapat|" +
     "hatirlatma (?:istemiyorum|olmasin|ekleme))" + right, "u");
   const reminderCue = /\b(?:bildir\w*|hatirlat\w*|uyar\w*|haberdar\s+et\w*|haber\s+ver\w*|unutmay\w*|alarm\s+(?:kur|ayarla)\w*|(?:saat|gun|dakika|dk)\s+(?:once\w*|kala))\b/u;
-  const eventVerb = "(?:planla(?:r)?|ekle(?:r)?|olustur(?:ur)?|kaydet|kaydeder|ayarla(?:r)?|yaz(?:ar)?|koy(?:ar)?|" +
-    "not (?:al(?:ir)?|et(?:er)?)|isaretle(?:r)?|isle(?:r)?|var)";
+  const eventVerb = "(?:" + createVerb +
+    "|planla(?:r)?|koy(?:ar)?|not (?:al(?:ir)?|et(?:er)?)|isaretle(?:r)?|isle(?:r)?|var)";
   const actionEnding = new RegExp(left + eventVerb + polite + "(?:\\s+lutfen)?[\\s,.!?;]*$", "u");
-  const actionOpening = /^(?:(?:lutfen|takvime|takvimime|takvimim['’]e|takvimde|takvimimde|benim icin|bana)[\s,:;]+)+/u;
+  const actionOpening = /^(?:(?:lutfen|takvime|takvimime|takvimim['’]e|takvimde|takvimimde|benim icin|bana|bir etkinlik olarak)[\s,:;]+)+/u;
+  const actionFirst = new RegExp("^" + createVerb + polite + "[\\s,:;]+", "u");
   const titleBoundary = new RegExp(left + eventVerb + polite + right, "gu");
   const reminderBoundary = /[,;]|\.\s|\b(?:ve|ayrica|ama|bana|beni)\s+/gu;
   const rememberEnding = /\s+oldugunu\s+unutmayayim[\s,.!?;]*$/u;
+
+  function firstMatch(patterns, text) {
+    return patterns.reduce((first, pattern) => {
+      const match = pattern.exec(text);
+      return match && (!first || match.index < first.index ||
+        match.index === first.index && match[0].length > first[0].length) ? match : first;
+    }, null);
+  }
 
   function asNumber(text) {
     return words.has(text) ? words.get(text) : Number(text);
@@ -105,17 +128,20 @@
     if (conjunction) title = title.slice(0, conjunction.index).trim();
     const opening = actionOpening.exec(fold(title));
     if (opening) title = title.slice(opening[0].length);
+    const first = actionFirst.exec(fold(title));
+    if (first) title = title.slice(first[0].length);
     const normalized = fold(title);
     const ending = actionEnding.exec(normalized);
     if (ending) {
       title = title.slice(0, ending.index).trim();
-      const destination = /\s+(?:takvime|takvimime|takvimim['’]e)$/u.exec(fold(title));
+      const destination = /\s+(?:takvime|takvimime|takvimim['’]e|icin\s+etkinlik|diye|olarak)$/u.exec(fold(title));
       if (destination) title = title.slice(0, destination.index);
     }
     title = title.trim().replace(/[,;:.!?]+$/u, "").trim();
     const normalizedTitle = fold(title);
-    const possessed = /^(?:nobetim|randevum|dersim|sinavim|gorusmem)$/u.exec(normalizedTitle);
-    if (possessed) title = title.slice(0, -(["randevum", "gorusmem"].includes(normalizedTitle) ? 1 : 2));
+    const addedLetters = ({ nobetim: 2, randevum: 1, dersim: 2, sinavim: 2, gorusmem: 1,
+      nobeti: 1, toplantiyi: 2, randevuyu: 2 })[normalizedTitle];
+    if (Number.isInteger(addedLetters)) title = title.slice(0, -addedLetters);
     return title;
   }
 
@@ -182,7 +208,7 @@
     const reminders = [];
     let reminderUnclear = false;
     let match;
-    while ((match = relativeReminder.exec(lower()))) {
+    while ((match = firstMatch(relativeReminders, lower()))) {
       for (const minutes of readOffsets(match[1])) {
         if (Number.isSafeInteger(minutes) && minutes >= 0) reminders.push({ minutes });
         else reminderUnclear = true;
@@ -193,16 +219,16 @@
       reminders.push({ minutes: 0 });
       remove(match);
     }
-    while ((match = timedReminder.exec(lower()))) {
+    while ((match = firstMatch(timedReminders, lower()))) {
       const reminderDate = readDate(match[0], todayKey);
-      const clockText = reminderDate.match ? match[0].slice(reminderDate.match[0].length) : match[0];
+      const clockText = reminderDate.match ? match[0].slice(reminderDate.match.index + reminderDate.match[0].length) : match[0];
       const { time } = readTime(clockText);
       if (time && (!reminderDate.match || reminderDate.date)) reminders.push({ date: reminderDate.date, time });
       else reminderUnclear = true;
       remove(match);
     }
     let atEnd = null;
-    while ((match = atEndReminder.exec(lower()))) {
+    while ((match = firstMatch(atEndReminders, lower()))) {
       const enabled = !["bildirme", "hatirlatma"].includes(match[1]);
       if (atEnd !== null && atEnd !== enabled) reminderUnclear = true;
       atEnd = enabled;
