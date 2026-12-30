@@ -63,3 +63,55 @@ test("voice commands distinguish notification times, the end option and ambiguou
   assert.equal(Voice.parse("Yarın 09:00 toplantı ekle, bir ara hatırlat", "2027-12-30").unclear, true);
   assert.equal(Voice.parse("Yarın 09:00 toplantı ekle, bitince bildir, bildirim istemiyorum", "2027-12-30").unclear, true);
 });
+
+test("voice draft titles exclude calendar commands and conversational endings", () => {
+  for (const command of [
+    "Takvime yarın saat 14.30’da nöbet yaz",
+    "Takvimime yarın saat 14.30’da nöbet koy",
+    "Yarın saat 14.30’da nöbet takvime yaz",
+    "Bana yarın saat 14.30’da nöbet yazar mısın?",
+    "Yarın saat 14.30’da nöbetim var",
+  ]) {
+    const result = Voice.parse(command, "2027-01-10");
+    assert.equal(result.title, "nöbet", command);
+    assert.equal(result.date, "2027-01-11", command);
+    assert.equal(result.time, "14:30", command);
+    assert.equal(result.unclear, false, command);
+  }
+  assert.equal(Voice.parse("Yarın 14.30’da sesli alarm planla", "2027-01-10").title, "sesli alarm");
+});
+
+test("voice commands support natural reminder offsets and leave notification words out of the title", () => {
+  const examples = [
+    ["Yarın 14.30’a nöbet koy, yarım saat kala bana haber ver", [30]],
+    ["Yarın 14.30’a nöbet koy ve yarım saat kala bana haber ver", [30]],
+    ["Yarın 14.30’da nöbetim var, bana bir saat önceden bildirim gönder", [60]],
+    ["Yarın 14.30’da nöbet planla, 15 dakika önce ve 30 dakika önce hatırlat", [15, 30]],
+    ["Yarın 14.30’da nöbet planla, 15 dakika kala ve 1 saat 20 dakika önce bildir", [15, 80]],
+    ["Yarın 14.30’da nöbetim olduğunu unutmayayım, bana 30 dakika kala haber verir misin?", [30]],
+    ["Yarın 14.30’da nöbet yazar mısın? 1 buçuk saat önceden bildir", [90]],
+  ];
+  for (const [command, minutes] of examples) {
+    const result = Voice.parse(command, "2027-01-10");
+    assert.equal(result.title, "nöbet", command);
+    assert.deepEqual(result.reminders, minutes.map((value) => ({ minutes: value })), command);
+    assert.equal(result.reminderUnclear, false, command);
+  }
+});
+
+test("unresolved notification clauses never count as a successful reminder parse", () => {
+  for (const command of [
+    "Yarın 14.30’da nöbet yaz, bir ara hatırlat",
+    "Yarın 14.30’da nöbet koy bana uygun bir zamanda haber verir misin?",
+    "Yarın 14.30’da nöbet planla, sonra beni haberdar et",
+  ]) {
+    const result = Voice.parse(command, "2027-01-10");
+    assert.equal(result.title, "nöbet", command);
+    assert.equal(result.reminderUnclear, true, command);
+    assert.equal(result.unclear, true, command);
+    assert.deepEqual(result.reminders, [], command);
+  }
+  const missing = Voice.parse("Yarın 14.30’da beni bir ara hatırlat", "2027-01-10");
+  assert.equal(missing.title, "");
+  assert.equal(missing.reminderUnclear, true);
+});

@@ -1115,12 +1115,13 @@ function eventReminder(record) {
     const wall = wallTime(when);
     return { date: formatDate(wall), time: timeFormat.format(wall) };
   });
-  return reminderFields("Etkinlik öncesi bildirim ver", "Bildirim zamanları", rows) + endReminder(record);
+  return reminderFields("Etkinlik öncesi bildirim ver", "Bildirim zamanları", rows,
+    rows.length > 0 || record.needsReminderTime) + endReminder(record);
 }
-function reminderFields(label, legend, reminders) {
-  return `<label class="check"><input name="reminderEnabled" type="checkbox" ${reminders.length ? "checked" : ""}>
+function reminderFields(label, legend, reminders, enabled = reminders.length > 0) {
+  return `<label class="check"><input name="reminderEnabled" type="checkbox" ${enabled ? "checked" : ""}>
     ${label}</label>
-    <fieldset data-reminder-fields ${reminders.length ? "" : "hidden disabled"}>
+    <fieldset data-reminder-fields ${enabled ? "" : "hidden disabled"}>
       <legend>${legend}</legend>
       <div class="reminder-rows">${reminders.length ? reminders.map(reminderRow).join("") : reminderRow()}</div>
       <button type="button" class="control" data-action="add-reminder">Bildirim ekle</button>
@@ -1278,9 +1279,10 @@ async function readVoiceDraft() {
   const time = spoken.invalidTime ? "" : spoken.time || type?.time || "09:00";
   const date = spoken.date ? parseDate(spoken.date) : today;
   const start = spoken.date && time ? at(date, time, displayGmt) : null;
-  const hasSpokenNotifications = spoken.notificationsDisabled || spoken.reminders.length > 0 || spoken.atEnd !== null;
+  const hasSpokenNotifications = spoken.notificationsDisabled || spoken.reminders.length > 0 ||
+    spoken.atEnd !== null || spoken.reminderUnclear;
   const reminderTimes = new Set();
-  let reminderUnclear = spoken.unclear;
+  let reminderUnclear = spoken.reminderUnclear;
   if (!spoken.notificationsDisabled) {
     for (const reminder of spoken.reminders) {
       if (!start) {
@@ -1297,7 +1299,8 @@ async function readVoiceDraft() {
       reminderTimes.add(when.toISOString());
     }
   }
-  const subtitle = reminderUnclear ? "Komutu ve bildirimleri kontrol et." :
+  const subtitle = reminderUnclear ? "Bildirim zamanını anlayamadım. Kaydetmeden önce bildirimleri kontrol et." :
+    spoken.unclear ? "Komutu kontrol edip kaydet." :
     !spoken.date || !time || !spoken.title ? "Eksik alanları doldurup kaydet." : "Sesli komutu kontrol et.";
   rememberDialog();
   openRecordEdit("event", undefined, undefined, date, {
@@ -1309,11 +1312,12 @@ async function readVoiceDraft() {
     gmtOffset: displayGmt,
     reminder: start && !hasSpokenNotifications ? type?.reminder ?? "" : "",
     remindersAt: reminderTimes.size ? [...reminderTimes].sort() : undefined,
+    needsReminderTime: reminderUnclear && !spoken.notificationsDisabled && reminderTimes.size === 0,
     atEnd: spoken.notificationsDisabled ? false : spoken.atEnd ?? (hasSpokenNotifications ? false : type?.atEnd),
     subtitle,
     transcript,
   });
-  if (start && spoken.title && !reminderUnclear) scheduleVoiceSave(dialogBody.querySelector("form"));
+  if (start && spoken.title && !spoken.unclear && !reminderUnclear) scheduleVoiceSave(dialogBody.querySelector("form"));
 }
 
 function cancelVoiceSave(message) {
